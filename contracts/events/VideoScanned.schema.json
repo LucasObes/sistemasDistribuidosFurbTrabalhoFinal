@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/VideoScanned.schema.json",
+  "title": "VideoScanned",
+  "description": "scanner -> video. Resultado da análise (ERROR = falha, tratada como reprovação).",
+  "type": "object",
+  "required": [
+    "videoId",
+    "result"
+  ],
+  "properties": {
+    "videoId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "result": {
+      "enum": [
+        "CLEAN",
+        "INFECTED",
+        "ERROR"
+      ],
+      "type": "string"
+    },
+    "detail": {
+      "type": "string"
+    },
+    "scannerId": {
+      "type": "string"
+    }
+  }
+}

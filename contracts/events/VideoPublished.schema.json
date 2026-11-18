@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/VideoPublished.schema.json",
+  "title": "VideoPublished",
+  "description": "video -> notification, quota. Vídeo aprovado e liberado em /stream?id=<videoId>.",
+  "type": "object",
+  "required": [
+    "videoId",
+    "ownerId",
+    "ownerName",
+    "title"
+  ],
+  "properties": {
+    "videoId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "ownerId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "ownerName": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    }
+  }
+}

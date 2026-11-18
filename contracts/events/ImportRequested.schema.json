@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/ImportRequested.schema.json",
+  "title": "ImportRequested",
+  "description": "importer (API) -> importer (workers). Link do YouTube a ser baixado e enviado ao video-service.",
+  "type": "object",
+  "required": [
+    "importId",
+    "url",
+    "ownerId",
+    "ownerName"
+  ],
+  "properties": {
+    "importId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "url": {
+      "format": "uri",
+      "type": "string"
+    },
+    "ownerId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "ownerName": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    }
+  }
+}

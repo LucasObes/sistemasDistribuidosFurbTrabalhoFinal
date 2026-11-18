@@ -1,0 +1,37 @@
+# Override opcional: troca a estratégia de armazenamento para S3 (emulado pelo MiniStack).
+#   docker compose -f docker-compose.yml -f docker-compose.aws.yml up --build
+# Para usar a AWS de verdade: remova o ministack/S3_ENDPOINT e informe credenciais reais.
+
+x-s3-env: &s3-env
+  STORAGE_DRIVER: s3
+  S3_ENDPOINT: http://ministack:4566
+  S3_PUBLIC_ENDPOINT: http://localhost:4566   # o navegador acessa a URL pré-assinada por aqui
+  S3_FORCE_PATH_STYLE: "true"
+  AWS_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+
+services:
+  ministack:
+    image: ministackorg/ministack:latest
+    ports: ["4566:4566"]
+
+  ministack-init:
+    image: amazon/aws-cli:latest
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["sh", "/init/create-buckets.sh"]
+    volumes: ["./infra/ministack:/init:ro"]
+    depends_on: [ministack]
+
+  video:
+    environment: *s3-env
+    depends_on:
+      ministack-init: { condition: service_completed_successfully }
+
+  scanner:
+    environment: *s3-env
+    depends_on:
+      ministack-init: { condition: service_completed_successfully }

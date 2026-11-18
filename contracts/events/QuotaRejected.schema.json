@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/QuotaRejected.schema.json",
+  "title": "QuotaRejected",
+  "description": "quota -> video. Cota excedida.",
+  "type": "object",
+  "required": [
+    "videoId",
+    "userId",
+    "reason"
+  ],
+  "properties": {
+    "videoId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "userId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "reason": {
+      "type": "string",
+      "const": "QUOTA_EXCEEDED"
+    }
+  }
+}

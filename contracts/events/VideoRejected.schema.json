@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/VideoRejected.schema.json",
+  "title": "VideoRejected",
+  "description": "video -> notification, quota. Vídeo rejeitado (compensação: quota devolve a reserva).",
+  "type": "object",
+  "required": [
+    "videoId",
+    "ownerId",
+    "title",
+    "reason"
+  ],
+  "properties": {
+    "videoId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "ownerId": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "title": {
+      "type": "string"
+    },
+    "reason": {
+      "enum": [
+        "QUOTA_EXCEEDED",
+        "VIRUS_FOUND",
+        "SCAN_ERROR",
+        "SCAN_TIMEOUT",
+        "REVIEW_REJECTED"
+      ],
+      "type": "string"
+    },
+    "detail": {
+      "type": "string"
+    }
+  }
+}

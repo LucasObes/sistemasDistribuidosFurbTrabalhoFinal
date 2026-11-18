@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "envelope.schema.json",
+  "title": "Envelope",
+  "description": "Envelope comum de TODA mensagem publicada no exchange 'events'. A routing key é igual a 'type'.",
+  "type": "object",
+  "required": ["messageId", "correlationId", "type", "version", "occurredAt", "payload"],
+  "properties": {
+    "messageId": { "type": "string", "format": "uuid", "description": "Único por mensagem; usado pelo inbox para idempotência." },
+    "correlationId": { "type": "string", "format": "uuid", "description": "Id do vídeo: liga todos os eventos de uma mesma saga." },
+    "type": {
+      "type": "string",
+      "enum": ["QuotaRequested", "QuotaReserved", "QuotaRejected", "ScanRequested", "VideoScanned", "VideoPublished", "VideoRejected"]
+    },
+    "version": { "type": "integer", "const": 1 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "payload": { "type": "object", "description": "Ver events/<type>.schema.json" }
+  },
+  "additionalProperties": false
+}
