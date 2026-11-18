@@ -60,4 +60,5 @@ nunit-*.xml
 *.exe
 services/video/video
 services/scanner/scanner
+services/importer/importer
 

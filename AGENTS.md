@@ -1,0 +1,131 @@
+# AGENTS.md — guia para agentes de IA
+
+StreamHub: plataforma de vídeo feita como trabalho final de Sistemas Distribuídos (FURB). Um usuário envia
+um vídeo, que fica em quarentena até passar pela análise de vírus e pela revisão humana. Depois disso ele é
+publicado em `/stream?id=<id>` e os seguidores do autor são notificados. Visão geral, diagramas e roteiro de
+demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
+
+## Princípios (do dono do projeto)
+
+- **É um demo acadêmico.** Prefira o simples de entender a tratar todo edge case.
+- **Linguagens:** só PHP, Go e C#, tudo em Docker.
+- **Microsserviços onde fizer sentido, monolito onde for mais prático.** Exemplo: a moderação mora dentro do `video`.
+- **Recursos externos ficam atrás de uma interface (Strategy), escolhida por variável de ambiente.** Vale para
+  storage, antivírus e broker. O padrão é sempre local (volume, engine aleatória, RabbitMQ em contêiner). Nunca
+  acople código a um provedor específico.
+- **Player de vídeo:** use o Video.js. Não implemente um player do zero.
+- **Idioma:** textos de UI, comentários, README e mensagens ao usuário em **português**. Logs e identificadores de
+  código ficam em inglês.
+- **Git:** não faça commit nem push sem pedido explícito.
+
+## Requisitos do professor (não quebre)
+
+- **≥ 4 microsserviços**, com comunicação **assíncrona** via RabbitMQ.
+- **Envelope comum** em toda mensagem, documentado em `contracts/`.
+- **Health check** em todo serviço.
+- **Sobe com um único `docker compose up --build`.**
+- **Requisitos R1–R6 e cenários de falha F1–F8:** a tabela no README aponta onde cada um está no código. Se mover
+  código, atualize essas referências.
+
+## Mapa do repositório
+
+| Caminho | O quê |
+|---|---|
+| `services/web` | PHP 8.3 + Apache. Login, páginas e repasse aos serviços via `call_service()` ([bootstrap.php](services/web/src/lib/bootstrap.php)). Banco `accounts`. URLs sem `.php` via [apache.conf](services/web/apache.conf). |
+| `services/video` | Go. Upload (202), **saga orquestrada** ([saga.go](services/video/saga.go)), revisão, serve a mídia local. Aceita o header `Idempotency-Key` no `POST /videos`. |
+| `services/scanner` | Go, sem estado, N réplicas competindo na fila. Engines em `scanner/engine` (`random`, `eicar`, `clamav`, decorator `Unstable`). |
+| `services/importer` | Go. Importa do YouTube com yt-dlp + ffmpeg (+ deno) e faz `POST /videos` em nome do usuário. |
+| `services/quota` | C# (.NET 10, minimal API). Cota de vídeos por usuário. |
+| `services/notification` | C#. Quem segue quem e as notificações. |
+| `services/libs/go` | Módulo `streamhub/libs`: `contracts` (eventos), `messaging` (Bus/RabbitMQ), `postgres` (Connect, InTx, inbox `MarkProcessed`, outbox `Enqueue` + relay), `storage` (local/S3). |
+| `services/libs/dotnet/StreamHub.Shared` | Equivalente em C#: envelope, contratos, bus, inbox/outbox. |
+| `contracts/` | JSON Schemas do envelope e de cada evento, mais a tabela produtor → consumidor → fila. |
+| `infra/` | `postgres/init.sql` (um banco e um usuário por serviço), `rabbitmq/definitions.json` (filas, DLQs, bindings), MiniStack. |
+| `scripts/` | Testes de falha F3, F4 e F5 (PowerShell 7). |
+| `docker-compose.aws.yml` | Override que troca o storage para S3 (MiniStack). |
+
+## Padrões obrigatórios de mensageria
+
+- **Publicação:** sempre via **outbox**, na mesma transação da mudança de estado. Em Go é `postgres.Enqueue`; em
+  C# é o `Messaging`. Nunca chame `bus.Publish` direto de dentro de uma regra de negócio. A exceção é o scanner,
+  que não tem estado nem banco.
+- **Consumo:** **inbox** com `postgres.MarkProcessed(messageId)` na mesma transação do efeito. Toda transição da
+  saga usa `UPDATE ... WHERE status = <esperado>`, a guarda de estado contra mensagens duplicadas, atrasadas ou
+  fora de ordem.
+- **Erros:**
+  - Handler que retorna erro → `basic.reject(requeue)` → DLQ após o `x-delivery-limit`.
+  - Payload inválido → `messaging.ErrInvalidPayload`.
+  - No RabbitMQ 4.3, `nack` **não** conta para o limite. Use `reject`.
+- **Routing key = tipo do evento**, publicado no exchange topic `events`.
+
+## Checklists
+
+**Novo evento:**
+1. Defina o struct + `Validate()` em `libs/go/contracts/events.go` (e/ou em `Contracts.cs`).
+2. Crie o schema em `contracts/events/<Tipo>.schema.json` e adicione a linha na tabela de `contracts/README.md`.
+3. Em `infra/rabbitmq/definitions.json`:
+   - binding `events` → fila;
+   - se a fila for nova, crie-a como quorum (`x-delivery-limit: 3`, DLX `dlx`), mais a `.dlq` e o binding `dlx` → dlq.
+
+**Novo serviço:**
+1. Banco em `infra/postgres/init.sql`.
+2. Serviço no `docker-compose.yml`, com healthcheck e `depends_on` com `service_healthy`.
+3. Se o web chamar o serviço, adicione-o ao `service_url()`.
+4. Atualize o README: diagrama, tabela de serviços e lista de bancos.
+
+**Novo provedor externo:** implemente a interface existente (`storage.Storage`, `engine.Engine`, `messaging.Bus`)
+e selecione-o no `NewFromEnv` correspondente via variável de ambiente.
+
+## Comandos
+
+```powershell
+docker compose up -d --build                       # tudo
+docker compose up -d --build video importer        # só o que mudou
+docker compose logs -f video                       # logs (procure correlationId)
+
+# Compilar Go localmente (cada serviço é um módulo; libs via replace => ../libs/go)
+cd services\video; go build -o NUL .; go vet .
+cd services\libs\go; go build ./...               # depois de mexer nas libs, recompile video, scanner e importer
+
+# C#
+dotnet build services\quota\Quota.csproj
+
+# Testes de falha (com a stack rodando)
+pwsh scripts\f3-duplicates.ps1; pwsh scripts\f4-poison.ps1; pwsh scripts\f5-concurrency.ps1
+```
+
+| Recurso | Endereço |
+|---|---|
+| web | `:8080` (admin/admin é avaliador) |
+| video | `:8081` |
+| quota | `:8082` |
+| notification | `:8083` |
+| importer | `:8084` |
+| RabbitMQ UI | `:15672` (streamhub/streamhub) |
+| Postgres | `:5432`. Superusuário postgres/postgres; cada banco tem usuário e senha iguais ao nome. |
+
+SQL rápido: `docker compose exec -T postgres psql -U postgres -d video -c "select id,title,status from videos"`.
+
+Não há suíte de testes automatizados. Valide de ponta a ponta com a stack rodando, usando a API com os headers
+`X-User-Id`/`X-User-Name`, a UI ou os scripts acima.
+
+## Pegadinhas conhecidas
+
+- **`init.sql` e `definitions.json` só são lidos na criação do volume ou no boot:**
+  - Banco novo num volume existente: crie à mão com `psql -U postgres`.
+  - Fila nova: `docker compose restart rabbitmq`.
+- **Autenticação:** é feita só pelo web (sessão PHP). Os serviços internos confiam nos headers `X-User-Id` e
+  `X-User-Name`. Não exponha esse padrão como se fosse seguro.
+- **Mídia:**
+  - No storage local, `video` grava em `/data/staging/<id>.<ext>` e `/data/videos/<id>.<ext>` (volume `storage`).
+  - O navegador baixa o vídeo por URL assinada direto do `video` (porta 8081) ou do S3.
+  - Trocar de storage **não** migra os arquivos.
+- **Importer:**
+  - Vídeos na qualidade máxima podem vir em AV1/VP9, que pode não tocar no Safari.
+  - Se o YouTube quebrar o download, rebuild da imagem do importer (baixa o yt-dlp mais recente).
+- **PowerShell 7:**
+  - `Invoke-RestMethod` devolve array JSON como um único objeto: use `@((...))`.
+  - Para JSON no corpo da requisição, prefira `Invoke-RestMethod ... -Body (ConvertTo-Json)` a `curl.exe -d`.
+  - Em `go mod edit`, coloque as flags entre aspas.
+- **`PROJETO.md`:** é um rascunho antigo da ideia e pode divergir (ex.: linguagens). A fonte da verdade é o código
+  e o README.
