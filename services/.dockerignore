@@ -2,4 +2,7 @@
 **/runtime
 **/node_modules
 **/.phpunit.cache
+**/bin
+**/obj
+**/TestResults
 web/src/public/assets

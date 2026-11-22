@@ -33,68 +33,88 @@ func (l *Local) path(bucket, key string) (string, error) {
 	if bucket == "" || key == "" || strings.ContainsAny(bucket+key, `/\`) || strings.Contains(bucket+key, "..") {
 		return "", fmt.Errorf("invalid object name %q/%q", bucket, key)
 	}
+
 	return filepath.Join(l.root, bucket, key), nil
 }
 
 func (l *Local) Put(_ context.Context, bucket, key string, body io.ReadSeeker, _ int64, _ string) error {
 	p, err := l.path(bucket, key)
+
 	if err != nil {
 		return err
 	}
+
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
+
 	tmp := p + ".part"
 	f, err := os.Create(tmp)
+
 	if err != nil {
 		return err
 	}
+
 	if _, err := io.Copy(f, body); err != nil {
 		f.Close()
 		os.Remove(tmp)
 		return err
 	}
+
 	if err := f.Close(); err != nil {
 		return err
 	}
+
 	return os.Rename(tmp, p)
 }
 
 func (l *Local) Open(_ context.Context, bucket, key string) (io.ReadCloser, error) {
 	p, err := l.path(bucket, key)
+
 	if err != nil {
 		return nil, err
 	}
+
 	f, err := os.Open(p)
+
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, ErrNotFound
 	}
+
 	return f, err
 }
 
 func (l *Local) Move(_ context.Context, srcBucket, srcKey, dstBucket, dstKey string) error {
 	src, err := l.path(srcBucket, srcKey)
+
 	if err != nil {
 		return err
 	}
+
 	dst, err := l.path(dstBucket, dstKey)
+
 	if err != nil {
 		return err
 	}
+
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
+
 	return os.Rename(src, dst)
 }
 
 func (l *Local) Delete(_ context.Context, bucket, key string) error {
 	p, err := l.path(bucket, key)
+
 	if err != nil {
 		return err
 	}
+
 	if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
+
 	return nil
 }
 
@@ -117,15 +137,19 @@ func (l *Local) MediaHandler() http.Handler {
 		bucket, key := r.PathValue("bucket"), r.PathValue("key")
 		exp, _ := strconv.ParseInt(r.URL.Query().Get("exp"), 10, 64)
 		sig := r.URL.Query().Get("sig")
+
 		if exp < time.Now().Unix() || !hmac.Equal([]byte(sig), []byte(l.sign(bucket, key, exp))) {
 			http.Error(w, "invalid or expired signature", http.StatusForbidden)
 			return
 		}
+
 		p, err := l.path(bucket, key)
+
 		if err != nil {
 			http.NotFound(w, r)
 			return
 		}
+
 		http.ServeFile(w, r, p)
 	})
 }

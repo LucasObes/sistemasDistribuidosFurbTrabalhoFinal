@@ -62,6 +62,7 @@ func (p ScanRequested) Validate() error {
 	if p.VideoID == "" || p.Bucket == "" || p.Key == "" {
 		return errors.New("videoId, bucket and key are required")
 	}
+
 	return nil
 }
 
@@ -76,10 +77,12 @@ func (p VideoScanned) Validate() error {
 	if p.VideoID == "" {
 		return errors.New("videoId is required")
 	}
+
 	switch p.Result {
 	case ScanClean, ScanInfected, ScanError:
 		return nil
 	}
+
 	return errors.New("result must be CLEAN, INFECTED or ERROR")
 }
 
@@ -112,6 +115,7 @@ func (p ImportRequested) Validate() error {
 	if p.ImportID == "" || p.URL == "" || p.OwnerID <= 0 || p.OwnerName == "" {
 		return errors.New("importId, url, ownerId and ownerName are required")
 	}
+
 	return nil
 }
 
@@ -119,5 +123,6 @@ func requireVideoAndUser(videoID string, userID int64) error {
 	if videoID == "" || userID <= 0 {
 		return errors.New("videoId and userId are required")
 	}
+
 	return nil
 }

@@ -36,9 +36,11 @@ type MediaServer interface {
 
 func NewFromEnv(ctx context.Context, getenv func(string) string) (Storage, error) {
 	driver := getenv("STORAGE_DRIVER")
+
 	if driver == "" {
 		driver = "local"
 	}
+
 	switch driver {
 	case "local":
 		return NewLocal(
@@ -62,5 +64,6 @@ func envOr(getenv func(string) string, key, def string) string {
 	if v := getenv(key); v != "" {
 		return v
 	}
+
 	return def
 }

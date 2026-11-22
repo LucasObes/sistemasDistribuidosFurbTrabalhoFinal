@@ -125,6 +125,18 @@ Para os fluxos distribuídos, valide de ponta a ponta com a stack rodando, usand
 
 ## Pegadinhas conhecidas
 
+### Padrões dos backends
+
+- Leia [services/BACKEND.md](services/BACKEND.md) antes de alterar composição ou limites transacionais.
+- Go: dependências explícitas por construtor e interfaces pequenas junto dos consumidores; use `gofmt` e `go vet`.
+- Go: configuração de ambiente no `main`; processos externos e HTTP ficam em adapters substituíveis.
+- C#: namespaces por serviço, endpoints sem SQL, stores transacionais e handlers de eventos separados.
+- C#: opções tipadas e validadas, handlers/stores scoped e um escopo de DI por entrega no consumidor singleton.
+- Propague cancelamento nas chamadas de I/O; não quebre a atomicidade entre inbox, estado e outbox.
+- Testes em Docker: `services/tests/Dockerfile`, alvos `go-test` e `dotnet-test`.
+
+### Operação
+
 - **`init.sql` e `definitions.json` só são lidos na criação do volume ou no boot:**
   - Banco novo num volume existente: crie à mão com `psql -U postgres`.
   - Fila nova: `docker compose restart rabbitmq`.

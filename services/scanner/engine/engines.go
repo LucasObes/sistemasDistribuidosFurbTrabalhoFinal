@@ -22,9 +22,11 @@ func (r *Random) Scan(_ context.Context, file io.Reader) (Verdict, error) {
 	if _, err := io.Copy(io.Discard, file); err != nil {
 		return Verdict{}, err
 	}
+
 	if rand.Float64() < r.InfectedRate {
 		return Verdict{Infected: true, Detail: "Random.Test.Virus (sorteado)"}, nil
 	}
+
 	return Verdict{}, nil
 }
 
@@ -37,12 +39,15 @@ func (e *Eicar) Name() string { return "eicar" }
 
 func (e *Eicar) Scan(_ context.Context, file io.Reader) (Verdict, error) {
 	data, err := io.ReadAll(file)
+
 	if err != nil {
 		return Verdict{}, err
 	}
+
 	if bytes.Contains(data, eicarSignature) {
 		return Verdict{Infected: true, Detail: "Eicar-Test-Signature"}, nil
 	}
+
 	return Verdict{}, nil
 }
 
@@ -54,41 +59,56 @@ func (c *ClamAV) Name() string { return "clamav(" + c.Addr + ")" }
 func (c *ClamAV) Scan(ctx context.Context, file io.Reader) (Verdict, error) {
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "tcp", c.Addr)
+
 	if err != nil {
 		return Verdict{}, err
 	}
+
 	defer conn.Close()
+
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
 	}
+
 	if _, err := conn.Write([]byte("zINSTREAM\x00")); err != nil {
 		return Verdict{}, err
 	}
+
 	buf := make([]byte, 64*1024)
 	size := make([]byte, 4)
+
 	for {
 		n, rerr := file.Read(buf)
+
 		if n > 0 {
 			binary.BigEndian.PutUint32(size, uint32(n))
+
 			if _, err := conn.Write(append(size, buf[:n]...)); err != nil {
 				return Verdict{}, err
 			}
 		}
+
 		if rerr == io.EOF {
 			break
 		}
+
 		if rerr != nil {
 			return Verdict{}, rerr
 		}
 	}
+
 	if _, err := conn.Write([]byte{0, 0, 0, 0}); err != nil {
 		return Verdict{}, err
 	}
+
 	reply, err := io.ReadAll(conn)
+
 	if err != nil {
 		return Verdict{}, err
 	}
+
 	answer := strings.TrimRight(string(reply), "\x00\n")
+
 	switch {
 	case strings.HasSuffix(answer, "OK"):
 		return Verdict{}, nil
@@ -116,8 +136,10 @@ func (u *Unstable) Scan(ctx context.Context, file io.Reader) (Verdict, error) {
 		return Verdict{}, ctx.Err()
 	case <-time.After(time.Duration(u.LatencyMS) * time.Millisecond):
 	}
+
 	if rand.Float64() < u.FailRate {
 		return Verdict{}, errors.New("antivirus indisponível (falha simulada)")
 	}
+
 	return u.Inner.Scan(ctx, file)
 }

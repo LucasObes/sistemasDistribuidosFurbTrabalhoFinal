@@ -112,7 +112,7 @@ Para adicionar um provedor novo, implemente a interface e inclua um `case` na fa
 | # | Como foi feito | Código |
 |---|---|---|
 | **R1** At-least-once + idempotência | Cada consumidor grava o `messageId` em `processed_messages` **na mesma transação** do efeito. Os eventos são publicados via **outbox**, gravado na mesma transação da mudança de estado. | Go: `MarkProcessed`/`Enqueue` em [libs/go/postgres](services/libs/go/postgres/postgres.go) (usado por `video` e `importer`). C#: [Messaging.cs](services/libs/dotnet/StreamHub.Shared/Messaging.cs) |
-| **R2** Concorrência | O recurso escasso é a cota. `UPDATE quotas SET used = used + 1 WHERE used < quota_limit` é atômico. Na saga, `SELECT … FOR UPDATE` checa o estado esperado. | `ReserveAsync` em [quota/Program.cs](services/quota/Program.cs), `lockVideo` em [video/saga.go](services/video/saga.go) |
+| **R2** Concorrência | O recurso escasso é a cota. `UPDATE quotas SET used = used + 1 WHERE used < quota_limit` é atômico. Na saga, `SELECT … FOR UPDATE` checa o estado esperado. | `ReserveAsync` em [PostgresQuotaStore.cs](services/quota/PostgresQuotaStore.cs), `lockVideo` em [video/saga.go](services/video/saga.go) |
 | **R3** API assíncrona | `POST /videos` responde **202** com o `id`. A página consulta o status a cada 3s. | `upload` em [video/api.go](services/video/api.go), [VideoController](services/web/src/controllers/VideoController.php), [videos.js](services/web/src/public/js/pages/videos.js) |
 | **R4** Consumidores concorrentes | O `scanner` roda com 2 réplicas na fila `scanner.scan-requested` (prefetch 1). | [docker-compose.yml](docker-compose.yml) |
 | **R5** Dependência instável | O decorator `Unstable` envolve o antivírus: `SCANNER_LATENCY_MS`, `SCANNER_FAIL_RATE`, `SCANNER_INFECTED_RATE`. | [scanner/engine/engines.go](services/scanner/engine/engines.go) |
@@ -175,3 +175,10 @@ A estrutura e os comandos do serviço Yii2 estão em [services/web/README.md](se
 O visual continua em Pico CSS e Video.js. jQuery é instalado pelo Composer e publicado pelo Yii2;
 os arquivos próprios de JS e CSS ficam em `src/public/js` e `src/public/css`.
 O build Docker instala as dependências a partir de `composer.lock`.
+
+## Desenvolvimento dos backends
+
+A composição de dependências, os adapters e os comandos de teste Go/C# estão em
+[services/BACKEND.md](services/BACKEND.md). Os testes podem ser executados integralmente em Docker,
+sem instalar Go ou .NET na máquina. O script `scripts/test-backends.ps1` valida integrações e concorrência
+com asserções e espera pelos estados finais.

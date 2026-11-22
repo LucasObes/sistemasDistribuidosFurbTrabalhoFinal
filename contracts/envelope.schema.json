@@ -10,7 +10,7 @@
     "correlationId": { "type": "string", "format": "uuid", "description": "Id do vídeo: liga todos os eventos de uma mesma saga." },
     "type": {
       "type": "string",
-      "enum": ["QuotaRequested", "QuotaReserved", "QuotaRejected", "ScanRequested", "VideoScanned", "VideoPublished", "VideoRejected"]
+      "enum": ["QuotaRequested", "QuotaReserved", "QuotaRejected", "ScanRequested", "VideoScanned", "VideoPublished", "VideoRejected", "ImportRequested"]
     },
     "version": { "type": "integer", "const": 1 },
     "occurredAt": { "type": "string", "format": "date-time" },

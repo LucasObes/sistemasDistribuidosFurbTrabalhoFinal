@@ -35,20 +35,27 @@ func (b *RabbitBus) publishChannel() (*amqp.Channel, error) {
 	if b.ch != nil && !b.ch.IsClosed() {
 		return b.ch, nil
 	}
+
 	if b.conn == nil || b.conn.IsClosed() {
 		conn, err := amqp.Dial(b.url)
+
 		if err != nil {
 			return nil, err
 		}
+
 		b.conn = conn
 	}
+
 	ch, err := b.conn.Channel()
+
 	if err != nil {
 		return nil, err
 	}
+
 	if err := ch.Confirm(false); err != nil {
 		return nil, err
 	}
+
 	b.ch = ch
 	return ch, nil
 }
@@ -57,14 +64,17 @@ func (b *RabbitBus) reset() {
 	if b.ch != nil {
 		_ = b.ch.Close()
 	}
+
 	if b.conn != nil {
 		_ = b.conn.Close()
 	}
+
 	b.ch, b.conn = nil, nil
 }
 
 func (b *RabbitBus) Publish(ctx context.Context, env Envelope) error {
 	body, err := json.Marshal(env)
+
 	if err != nil {
 		return err
 	}
@@ -73,10 +83,12 @@ func (b *RabbitBus) Publish(ctx context.Context, env Envelope) error {
 	defer b.mu.Unlock()
 
 	ch, err := b.publishChannel()
+
 	if err != nil {
 		b.reset()
 		return err
 	}
+
 	confirm, err := ch.PublishWithDeferredConfirmWithContext(ctx, b.exchange, env.Type, false, false, amqp.Publishing{
 		ContentType:   "application/json",
 		DeliveryMode:  amqp.Persistent,
@@ -86,27 +98,34 @@ func (b *RabbitBus) Publish(ctx context.Context, env Envelope) error {
 		Timestamp:     env.OccurredAt,
 		Body:          body,
 	})
+
 	if err != nil {
 		b.reset()
 		return err
 	}
+
 	ok, err := confirm.WaitContext(ctx)
+
 	if err != nil {
 		b.reset()
 		return err
 	}
+
 	if !ok {
 		return errors.New("broker did not confirm message")
 	}
+
 	return nil
 }
 
 func (b *RabbitBus) Consume(ctx context.Context, queue string, prefetch int, h Handler) {
 	for ctx.Err() == nil {
 		err := b.consumeOnce(ctx, queue, prefetch, h)
+
 		if ctx.Err() != nil {
 			return
 		}
+
 		slog.Warn("broker connection lost, reconnecting in 3s", "queue", queue, "err", err)
 		select {
 		case <-ctx.Done():
@@ -118,21 +137,28 @@ func (b *RabbitBus) Consume(ctx context.Context, queue string, prefetch int, h H
 
 func (b *RabbitBus) consumeOnce(ctx context.Context, queue string, prefetch int, h Handler) error {
 	conn, err := amqp.Dial(b.url)
+
 	if err != nil {
 		return err
 	}
+
 	defer conn.Close()
 	ch, err := conn.Channel()
+
 	if err != nil {
 		return err
 	}
+
 	if err := ch.Qos(prefetch, 0, false); err != nil {
 		return err
 	}
+
 	deliveries, err := ch.Consume(queue, "", false, false, false, false, nil)
+
 	if err != nil {
 		return err
 	}
+
 	slog.Info("consuming", "queue", queue)
 
 	for {
@@ -143,6 +169,7 @@ func (b *RabbitBus) consumeOnce(ctx context.Context, queue string, prefetch int,
 			if !ok {
 				return errors.New("delivery channel closed")
 			}
+
 			b.handle(ctx, queue, d, h)
 		}
 	}
@@ -153,12 +180,14 @@ func (b *RabbitBus) consumeOnce(ctx context.Context, queue string, prefetch int,
 func (b *RabbitBus) handle(ctx context.Context, queue string, d amqp.Delivery, h Handler) {
 	attempt := deliveryCount(d) + 1
 	var env Envelope
+
 	if err := json.Unmarshal(d.Body, &env); err != nil || env.Type == "" || env.MessageID == "" {
 		slog.Error("poison message (invalid envelope), will be retried then sent to DLQ",
 			"queue", queue, "attempt", attempt, "err", err)
 		_ = d.Reject(true)
 		return
 	}
+
 	if err := h(ctx, env); err != nil {
 		slog.Error("handler failed, message will be redelivered (DLQ after limit)",
 			"queue", queue, "type", env.Type, "messageId", env.MessageID,
@@ -166,6 +195,7 @@ func (b *RabbitBus) handle(ctx context.Context, queue string, d amqp.Delivery, h
 		_ = d.Reject(true)
 		return
 	}
+
 	_ = d.Ack(false)
 }
 

@@ -1,51 +1,47 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace StreamHub.Shared;
 
-/// <summary>Registra banco, broker, outbox relay e o consumidor da fila do serviço.</summary>
 public static class ServiceSetup
 {
-    public static async Task AddStreamHubMessagingAsync(this IHostApplicationBuilder builder, string schema)
+    public static void AddStreamHub(this IHostApplicationBuilder builder, string schema)
     {
         builder.Logging.ClearProviders();
-        builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
+        builder.Logging.AddSimpleConsole(options =>
+        {
+            options.SingleLine = true;
+            options.TimestampFormat = "HH:mm:ss ";
+        });
+
         builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
         builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Information);
-
-        using var loggerFactory = LoggerFactory.Create(b => b.AddSimpleConsole(o => o.SingleLine = true));
-        var log = loggerFactory.CreateLogger("startup");
-        var db = await Messaging.ConnectAsync(Env.Required("DATABASE_URL"), schema, log);
-        builder.Services.AddSingleton(db);
-        builder.Services.AddSingleton<IMessageBus>(sp =>
+        builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(Env.Required("DATABASE_URL")));
+        builder.Services.AddOptions<BrokerOptions>().Configure(options =>
         {
-            var bus = MessageBusFactory.FromEnvironment();
-            if (bus is RabbitMqBus rabbit) rabbit.UseLogger(sp.GetRequiredService<ILogger<RabbitMqBus>>());
-            return bus;
-        });
+            options.Driver = Env.Get("BROKER_DRIVER", "rabbitmq");
+            options.Url = Env.Required("RABBITMQ_URL");
+            options.Exchange = Env.Get("RABBITMQ_EXCHANGE", "events");
+        }).Validate(options => options.Driver == "rabbitmq" && Uri.TryCreate(options.Url, UriKind.Absolute, out _),
+            "Invalid broker configuration").ValidateOnStart();
+        builder.Services.AddSingleton<IMessageBus>(provider => new RabbitMqBus(
+            provider.GetRequiredService<IOptions<BrokerOptions>>(),
+            provider.GetRequiredService<ILogger<RabbitMqBus>>()));
+        builder.Services.AddSingleton<IHostedService>(provider => new SchemaInitializer(
+            provider.GetRequiredService<NpgsqlDataSource>(), schema,
+            provider.GetRequiredService<ILogger<SchemaInitializer>>()));
         builder.Services.AddHostedService<OutboxRelay>();
+        builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
     }
-}
 
-/// <summary>Consome uma fila e repassa cada mensagem para o handler do serviço.</summary>
-public abstract class QueueConsumer(IMessageBus bus, string queue) : BackgroundService
-{
-    protected override Task ExecuteAsync(CancellationToken ct) =>
-        bus.SubscribeAsync(queue, prefetch: 10, HandleAsync, ct);
-
-    protected abstract Task HandleAsync(Envelope envelope, CancellationToken ct);
-}
-
-public static class Db
-{
-    /// <summary>Abre conexão + transação, executa e faz commit.</summary>
-    public static async Task InTransactionAsync(this NpgsqlDataSource db, Func<NpgsqlConnection, NpgsqlTransaction, Task> work, CancellationToken ct)
+    public static void AddStreamHubConsumer(this IServiceCollection services, string queue)
     {
-        await using var conn = await db.OpenConnectionAsync(ct);
-        await using var tx = await conn.BeginTransactionAsync(ct);
-        await work(conn, tx);
-        await tx.CommitAsync(ct);
+        services.AddOptions<QueueOptions>().Configure(options => options.Name = queue)
+            .Validate(options => !string.IsNullOrWhiteSpace(options.Name) && options.Prefetch > 0,
+                "Queue name and prefetch are required").ValidateOnStart();
+        services.AddHostedService<QueueConsumer>();
     }
 }

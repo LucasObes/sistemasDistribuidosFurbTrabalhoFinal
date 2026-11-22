@@ -25,7 +25,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"streamhub/libs/contracts"
 	"streamhub/libs/messaging"
@@ -75,7 +74,8 @@ func scanVideo(row pgx.Row) (Video, error) {
 }
 
 type Saga struct {
-	db            *pgxpool.Pool
+	log           *slog.Logger
+	db            postgres.Database
 	store         storage.Storage
 	stagingBucket string
 	publicBucket  string
@@ -86,34 +86,43 @@ type Saga struct {
 func (s *Saga) HandleMessage(ctx context.Context, env messaging.Envelope) error {
 	return postgres.InTx(ctx, s.db, func(tx pgx.Tx) error {
 		first, err := postgres.MarkProcessed(ctx, tx, env.MessageID)
+
 		if err != nil {
 			return err
 		}
+
 		if !first {
-			slog.Info("duplicate message ignored", "type", env.Type, "messageId", env.MessageID)
+			s.log.Info("duplicate message ignored", "type", env.Type, "messageId", env.MessageID)
 			return nil
 		}
+
 		switch env.Type {
 		case contracts.TypeQuotaReserved:
 			var p contracts.QuotaReserved
+
 			if err := env.Decode(&p); err != nil {
 				return err
 			}
+
 			return s.onQuotaReserved(ctx, tx, p)
 		case contracts.TypeQuotaRejected:
 			var p contracts.QuotaRejected
+
 			if err := env.Decode(&p); err != nil {
 				return err
 			}
+
 			return s.onQuotaRejected(ctx, tx, p)
 		case contracts.TypeVideoScanned:
 			var p contracts.VideoScanned
+
 			if err := env.Decode(&p); err != nil {
 				return err
 			}
+
 			return s.onVideoScanned(ctx, tx, p)
 		default:
-			slog.Warn("unknown message type ignored", "type", env.Type)
+			s.log.Warn("unknown message type ignored", "type", env.Type)
 			return nil
 		}
 	})
@@ -126,12 +135,15 @@ func (s *Saga) Start(ctx context.Context, v Video) error {
 		_, err := tx.Exec(ctx, `INSERT INTO videos(id, owner_id, owner_name, title, file_name, content_type, size_bytes, storage_key, status, idempotency_key)
 		                        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10, ''))`,
 			v.ID, v.OwnerID, v.OwnerName, v.Title, v.FileName, v.ContentType, v.SizeBytes, v.StorageKey, StatusPendingQuota, v.IdempotencyKey)
+
 		if err != nil {
 			return err
 		}
+
 		if err := addHistory(ctx, tx, v.ID, StatusPendingQuota, "upload recebido, aguardando cota"); err != nil {
 			return err
 		}
+
 		return postgres.Enqueue(ctx, tx, contracts.TypeQuotaRequested, v.ID, contracts.QuotaRequested{VideoID: v.ID, UserID: v.OwnerID})
 	})
 }
@@ -139,18 +151,23 @@ func (s *Saga) Start(ctx context.Context, v Video) error {
 // Passo 2: cota reservada → pede o scan de vírus e arma o timeout.
 func (s *Saga) onQuotaReserved(ctx context.Context, tx pgx.Tx, p contracts.QuotaReserved) error {
 	v, err := s.lockVideo(ctx, tx, p.VideoID, StatusPendingQuota)
+
 	if err != nil {
-		return ignoreWrongState(err, "QuotaReserved", p.VideoID)
+		return ignoreWrongState(s.log, err, "QuotaReserved", p.VideoID)
 	}
+
 	deadline := time.Now().Add(s.scanTimeout)
+
 	if _, err := tx.Exec(ctx, `UPDATE videos SET status=$2, scan_deadline=$3, updated_at=now() WHERE id=$1`,
 		v.ID, StatusScanning, deadline); err != nil {
 		return err
 	}
+
 	if err := addHistory(ctx, tx, v.ID, StatusScanning, "cota reservada, enviado para análise de vírus"); err != nil {
 		return err
 	}
-	slog.Info("quota reserved, requesting scan", "videoId", v.ID, "deadline", deadline.Format(time.RFC3339))
+
+	s.log.Info("quota reserved, requesting scan", "videoId", v.ID, "deadline", deadline.Format(time.RFC3339))
 	return postgres.Enqueue(ctx, tx, contracts.TypeScanRequested, v.ID,
 		contracts.ScanRequested{VideoID: v.ID, Bucket: s.stagingBucket, Key: v.StorageKey})
 }
@@ -158,9 +175,11 @@ func (s *Saga) onQuotaReserved(ctx context.Context, tx pgx.Tx, p contracts.Quota
 // Passo 2 (falha): sem cota → compensa (apaga o arquivo) e termina.
 func (s *Saga) onQuotaRejected(ctx context.Context, tx pgx.Tx, p contracts.QuotaRejected) error {
 	v, err := s.lockVideo(ctx, tx, p.VideoID, StatusPendingQuota)
+
 	if err != nil {
-		return ignoreWrongState(err, "QuotaRejected", p.VideoID)
+		return ignoreWrongState(s.log, err, "QuotaRejected", p.VideoID)
 	}
+
 	return s.reject(ctx, tx, v, StatusRejectedQuota, contracts.ReasonQuotaExceeded, "cota de uploads esgotada")
 }
 
@@ -168,20 +187,24 @@ func (s *Saga) onQuotaRejected(ctx context.Context, tx pgx.Tx, p contracts.Quota
 // mais em SCANNING e o resultado atrasado é descartado (F7).
 func (s *Saga) onVideoScanned(ctx context.Context, tx pgx.Tx, p contracts.VideoScanned) error {
 	v, err := s.lockVideo(ctx, tx, p.VideoID, StatusScanning)
+
 	if err != nil {
 		if errors.Is(err, ErrWrongState) {
-			slog.Warn("late or duplicate scan result discarded", "videoId", p.VideoID, "result", p.Result, "currentStatus", v.Status)
+			s.log.Warn("late or duplicate scan result discarded", "videoId", p.VideoID, "result", p.Result, "currentStatus", v.Status)
 			return nil
 		}
+
 		return err
 	}
+
 	switch p.Result {
 	case contracts.ScanClean:
 		if _, err := tx.Exec(ctx, `UPDATE videos SET status=$2, scan_deadline=NULL, updated_at=now() WHERE id=$1`,
 			v.ID, StatusInReview); err != nil {
 			return err
 		}
-		slog.Info("scan clean, waiting for human review", "videoId", v.ID, "scanner", p.ScannerID)
+
+		s.log.Info("scan clean, waiting for human review", "videoId", v.ID, "scanner", p.ScannerID)
 		return addHistory(ctx, tx, v.ID, StatusInReview, "sem vírus ("+p.ScannerID+"), aguardando revisão humana")
 	case contracts.ScanInfected:
 		return s.reject(ctx, tx, v, StatusRejected, contracts.ReasonVirusFound, p.Detail)
@@ -197,21 +220,26 @@ func (s *Saga) ExpireScans(ctx context.Context) {
 		err := postgres.InTx(ctx, s.db, func(tx pgx.Tx) error {
 			v, err := scanVideo(tx.QueryRow(ctx, `SELECT `+videoColumns+` FROM videos
 			    WHERE status=$1 AND scan_deadline < now() LIMIT 1 FOR UPDATE SKIP LOCKED`, StatusScanning))
+
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
 			}
+
 			if err != nil {
 				return err
 			}
+
 			expired = true
-			slog.Warn("scan timed out, compensating", "videoId", v.ID)
+			s.log.Warn("scan timed out, compensating", "videoId", v.ID)
 			return s.reject(ctx, tx, v, StatusRejected, contracts.ReasonScanTimeout,
 				fmt.Sprintf("scan não respondeu em %s", s.scanTimeout))
 		})
+
 		if err != nil {
-			slog.Error("expire scans failed", "err", err)
+			s.log.Error("expire scans failed", "err", err)
 			return
 		}
+
 		if !expired {
 			return
 		}
@@ -222,15 +250,19 @@ func (s *Saga) ExpireScans(ctx context.Context) {
 func (s *Saga) Review(ctx context.Context, videoID string, approved bool, reason, reviewer string) error {
 	return postgres.InTx(ctx, s.db, func(tx pgx.Tx) error {
 		v, err := s.lockVideo(ctx, tx, videoID, StatusInReview)
+
 		if err != nil {
 			return err
 		}
+
 		if _, err := tx.Exec(ctx, `UPDATE videos SET reviewed_by=$2 WHERE id=$1`, v.ID, reviewer); err != nil {
 			return err
 		}
+
 		if !approved {
 			return s.reject(ctx, tx, v, StatusRejected, contracts.ReasonReviewRejected, reason)
 		}
+
 		return s.publish(ctx, tx, v, reviewer)
 	})
 }
@@ -242,13 +274,16 @@ func (s *Saga) publish(ctx context.Context, tx pgx.Tx, v Video, reviewer string)
 	if err := s.store.Move(ctx, s.stagingBucket, v.StorageKey, s.publicBucket, v.StorageKey); err != nil {
 		return fmt.Errorf("promote to public bucket: %w", err)
 	}
+
 	if _, err := tx.Exec(ctx, `UPDATE videos SET status=$2, updated_at=now() WHERE id=$1`, v.ID, StatusPublished); err != nil {
 		return err
 	}
+
 	if err := addHistory(ctx, tx, v.ID, StatusPublished, "aprovado por "+reviewer); err != nil {
 		return err
 	}
-	slog.Info("video published", "videoId", v.ID, "reviewer", reviewer)
+
+	s.log.Info("video published", "videoId", v.ID, "reviewer", reviewer)
 	return postgres.Enqueue(ctx, tx, contracts.TypeVideoPublished, v.ID, contracts.VideoPublished{
 		VideoID: v.ID, OwnerID: v.OwnerID, OwnerName: v.OwnerName, Title: v.Title,
 	})
@@ -261,13 +296,16 @@ func (s *Saga) reject(ctx context.Context, tx pgx.Tx, v Video, status, reason, d
 		v.ID, status, reason, detail); err != nil {
 		return err
 	}
+
 	if err := addHistory(ctx, tx, v.ID, status, reason+": "+detail); err != nil {
 		return err
 	}
+
 	if err := s.store.Delete(ctx, s.stagingBucket, v.StorageKey); err != nil {
-		slog.Error("could not delete staged file", "videoId", v.ID, "err", err)
+		s.log.Error("could not delete staged file", "videoId", v.ID, "err", err)
 	}
-	slog.Warn("video rejected (compensation)", "videoId", v.ID, "reason", reason, "detail", detail)
+
+	s.log.Warn("video rejected (compensation)", "videoId", v.ID, "reason", reason, "detail", detail)
 	return postgres.Enqueue(ctx, tx, contracts.TypeVideoRejected, v.ID, contracts.VideoRejected{
 		VideoID: v.ID, OwnerID: v.OwnerID, Title: v.Title, Reason: reason, Detail: detail,
 	})
@@ -276,22 +314,27 @@ func (s *Saga) reject(ctx context.Context, tx pgx.Tx, v Video, status, reason, d
 // lockVideo trava a linha do vídeo e confere se ele está no estado esperado.
 func (s *Saga) lockVideo(ctx context.Context, tx pgx.Tx, id, expected string) (Video, error) {
 	v, err := scanVideo(tx.QueryRow(ctx, `SELECT `+videoColumns+` FROM videos WHERE id=$1 FOR UPDATE`, id))
+
 	if errors.Is(err, pgx.ErrNoRows) {
 		return v, fmt.Errorf("%w: video %s not found", ErrWrongState, id)
 	}
+
 	if err != nil {
 		return v, err
 	}
+
 	if v.Status != expected {
 		return v, fmt.Errorf("%w: video %s is %s, expected %s", ErrWrongState, id, v.Status, expected)
 	}
+
 	return v, nil
 }
 
-func ignoreWrongState(err error, event, videoID string) error {
+func ignoreWrongState(log *slog.Logger, err error, event, videoID string) error {
 	if errors.Is(err, ErrWrongState) {
-		slog.Warn("event ignored by state guard", "event", event, "videoId", videoID, "err", err)
+		log.Warn("event ignored by state guard", "event", event, "videoId", videoID, "err", err)
 		return nil
 	}
+
 	return err
 }

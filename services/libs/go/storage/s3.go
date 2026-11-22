@@ -32,23 +32,29 @@ type S3 struct {
 
 func NewS3(ctx context.Context, c S3Config) (*S3, error) {
 	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(c.Region))
+
 	if err != nil {
 		return nil, err
 	}
+
 	newClient := func(endpoint string) *s3.Client {
 		return s3.NewFromConfig(cfg, func(o *s3.Options) {
 			if endpoint != "" {
 				o.BaseEndpoint = aws.String(endpoint)
 			}
+
 			o.UsePathStyle = c.PathStyle
 			o.RequestChecksumCalculation = aws.RequestChecksumCalculationWhenRequired
 			o.ResponseChecksumValidation = aws.ResponseChecksumValidationWhenRequired
 		})
 	}
+
 	public := c.PublicEndpoint
+
 	if public == "" {
 		public = c.Endpoint
 	}
+
 	return &S3{client: newClient(c.Endpoint), presign: s3.NewPresignClient(newClient(public))}, nil
 }
 
@@ -66,12 +72,15 @@ func (s *S3) Put(ctx context.Context, bucket, key string, body io.ReadSeeker, si
 func (s *S3) Open(ctx context.Context, bucket, key string) (io.ReadCloser, error) {
 	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
 	var nsk *types.NoSuchKey
+
 	if errors.As(err, &nsk) {
 		return nil, ErrNotFound
 	}
+
 	if err != nil {
 		return nil, err
 	}
+
 	return out.Body, nil
 }
 
@@ -81,9 +90,11 @@ func (s *S3) Move(ctx context.Context, srcBucket, srcKey, dstBucket, dstKey stri
 		Key:        aws.String(dstKey),
 		CopySource: aws.String(srcBucket + "/" + url.PathEscape(srcKey)),
 	})
+
 	if err != nil {
 		return err
 	}
+
 	return s.Delete(ctx, srcBucket, srcKey)
 }
 
@@ -95,9 +106,11 @@ func (s *S3) Delete(ctx context.Context, bucket, key string) error {
 func (s *S3) SignedURL(ctx context.Context, bucket, key string, ttl time.Duration) (string, error) {
 	req, err := s.presign.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)},
 		s3.WithPresignExpires(ttl))
+
 	if err != nil {
 		return "", err
 	}
+
 	return req.URL, nil
 }
 

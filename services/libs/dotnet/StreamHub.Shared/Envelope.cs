@@ -21,6 +21,7 @@ public sealed record Envelope(
     public T Decode<T>() where T : IValidatable
     {
         T? value;
+
         try
         {
             value = Payload.Deserialize<T>(Json);
@@ -29,6 +30,7 @@ public sealed record Envelope(
         {
             throw new InvalidPayloadException(ex.Message);
         }
+
         if (value is null) throw new InvalidPayloadException("empty payload");
         value.Validate();
         return value;

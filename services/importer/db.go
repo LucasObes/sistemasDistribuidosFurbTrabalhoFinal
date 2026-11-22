@@ -1,10 +1,7 @@
 package main
 
 import (
-	"context"
 	"time"
-
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Status de uma importação: QUEUED → DOWNLOADING → UPLOADING → DONE | FAILED.
@@ -59,8 +56,4 @@ func scanImport(row rowScanner) (Import, error) {
 	err := row.Scan(&i.ID, &i.OwnerID, &i.OwnerName, &i.URL, &i.Title, &i.Status, &i.Progress,
 		&i.Error, &i.VideoID, &i.Attempts, &i.CreatedAt, &i.UpdatedAt)
 	return i, err
-}
-
-func getImport(ctx context.Context, db *pgxpool.Pool, id string) (Import, error) {
-	return scanImport(db.QueryRow(ctx, `SELECT `+importColumns+` FROM imports WHERE id = $1`, id))
 }

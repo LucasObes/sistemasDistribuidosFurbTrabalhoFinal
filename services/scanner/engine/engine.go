@@ -28,6 +28,7 @@ type Engine interface {
 
 func NewFromEnv(getenv func(string) string) (Engine, error) {
 	var inner Engine
+
 	switch driver := envOr(getenv, "SCANNER_DRIVER", "random"); driver {
 	case "random":
 		inner = &Random{InfectedRate: floatEnv(getenv, "SCANNER_INFECTED_RATE", 0.1)}
@@ -38,6 +39,7 @@ func NewFromEnv(getenv func(string) string) (Engine, error) {
 	default:
 		return nil, fmt.Errorf("unknown SCANNER_DRIVER %q", driver)
 	}
+
 	latency, _ := strconv.Atoi(envOr(getenv, "SCANNER_LATENCY_MS", "2000"))
 	return &Unstable{
 		Inner:     inner,
@@ -50,6 +52,7 @@ func envOr(getenv func(string) string, key, def string) string {
 	if v := getenv(key); v != "" {
 		return v
 	}
+
 	return def
 }
 
@@ -57,5 +60,6 @@ func floatEnv(getenv func(string) string, key string, def float64) float64 {
 	if f, err := strconv.ParseFloat(getenv(key), 64); err == nil {
 		return f
 	}
+
 	return def
 }

@@ -28,9 +28,11 @@ type Envelope struct {
 // id da saga (no nosso caso, o videoId) para conseguir rastrear o fluxo nos logs.
 func NewEnvelope(eventType, correlationID string, payload any) (Envelope, error) {
 	body, err := json.Marshal(payload)
+
 	if err != nil {
 		return Envelope{}, err
 	}
+
 	return Envelope{
 		MessageID:     uuid.NewString(),
 		CorrelationID: correlationID,
@@ -53,11 +55,13 @@ func (e Envelope) Decode(v any) error {
 	if err := json.Unmarshal(e.Payload, v); err != nil {
 		return fmt.Errorf("%w: %v", ErrInvalidPayload, err)
 	}
+
 	if val, ok := v.(Validatable); ok {
 		if err := val.Validate(); err != nil {
 			return fmt.Errorf("%w: %v", ErrInvalidPayload, err)
 		}
 	}
+
 	return nil
 }
 
@@ -77,19 +81,25 @@ type Bus interface {
 // NewBusFromEnv escolhe a implementação do broker por variável de ambiente.
 func NewBusFromEnv(getenv func(string) string) (Bus, error) {
 	driver := getenv("BROKER_DRIVER")
+
 	if driver == "" {
 		driver = "rabbitmq"
 	}
+
 	switch driver {
 	case "rabbitmq":
 		url := getenv("RABBITMQ_URL")
+
 		if url == "" {
 			return nil, errors.New("RABBITMQ_URL is required")
 		}
+
 		exchange := getenv("RABBITMQ_EXCHANGE")
+
 		if exchange == "" {
 			exchange = "events"
 		}
+
 		return NewRabbitBus(url, exchange), nil
 	default:
 		return nil, fmt.Errorf("unknown BROKER_DRIVER %q", driver)
