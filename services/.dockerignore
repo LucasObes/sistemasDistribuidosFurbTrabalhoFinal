@@ -1,0 +1,5 @@
+**/vendor
+**/runtime
+**/node_modules
+**/.phpunit.cache
+web/src/public/assets

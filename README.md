@@ -51,7 +51,7 @@ flowchart LR
 
 | Serviço | Linguagem | Responsabilidade | Banco |
 |---|---|---|---|
-| `web` | PHP 8.3 | Login (usuário/senha, sem recuperação), páginas, repassa chamadas aos serviços | `accounts` |
+| `web` | PHP 8.3 + Yii2 | Login (usuário/senha, sem recuperação), páginas MVC, clientes HTTP com injeção de dependências | `accounts` |
 | `video` | Go | Recebe o upload (**202**), orquestra a saga, revisão humana, serve a mídia local | `video` |
 | `scanner` | Go | Análise de vírus (2 réplicas competindo na mesma fila) | nenhum (sem estado) |
 | `quota` | C# | Cota de vídeos por usuário (padrão 10), com reserva atômica | `quota` |
@@ -113,7 +113,7 @@ Para adicionar um provedor novo, implemente a interface e inclua um `case` na fa
 |---|---|---|
 | **R1** At-least-once + idempotência | Cada consumidor grava o `messageId` em `processed_messages` **na mesma transação** do efeito. Os eventos são publicados via **outbox**, gravado na mesma transação da mudança de estado. | Go: `MarkProcessed`/`Enqueue` em [libs/go/postgres](services/libs/go/postgres/postgres.go) (usado por `video` e `importer`). C#: [Messaging.cs](services/libs/dotnet/StreamHub.Shared/Messaging.cs) |
 | **R2** Concorrência | O recurso escasso é a cota. `UPDATE quotas SET used = used + 1 WHERE used < quota_limit` é atômico. Na saga, `SELECT … FOR UPDATE` checa o estado esperado. | `ReserveAsync` em [quota/Program.cs](services/quota/Program.cs), `lockVideo` em [video/saga.go](services/video/saga.go) |
-| **R3** API assíncrona | `POST /videos` responde **202** com o `id`. A página consulta o status a cada 3s. | `upload` em [video/api.go](services/video/api.go), [home.php](services/web/src/public/home.php) |
+| **R3** API assíncrona | `POST /videos` responde **202** com o `id`. A página consulta o status a cada 3s. | `upload` em [video/api.go](services/video/api.go), [VideoController](services/web/src/controllers/VideoController.php), [videos.js](services/web/src/public/js/pages/videos.js) |
 | **R4** Consumidores concorrentes | O `scanner` roda com 2 réplicas na fila `scanner.scan-requested` (prefetch 1). | [docker-compose.yml](docker-compose.yml) |
 | **R5** Dependência instável | O decorator `Unstable` envolve o antivírus: `SCANNER_LATENCY_MS`, `SCANNER_FAIL_RATE`, `SCANNER_INFECTED_RATE`. | [scanner/engine/engines.go](services/scanner/engine/engines.go) |
 | **R6** Reconexão | Go: loop de reconexão no consumidor. C#: `AutomaticRecoveryEnabled`. Enquanto o broker está fora, o outbox guarda os eventos. | [rabbitmq.go](services/libs/go/messaging/rabbitmq.go), [RabbitMqBus.cs](services/libs/dotnet/StreamHub.Shared/RabbitMqBus.cs) |
@@ -164,7 +164,14 @@ scripts/              Demos F3, F4, F5
 services/
   libs/go             mensageria, storage e contratos compartilhados (Go)
   libs/dotnet         mensageria, inbox/outbox e contratos compartilhados (C#)
-  web/                PHP
+  web/                PHP + Yii2 (MVC, DI, jQuery, assets por página)
   video/  scanner/  importer/    Go
   quota/  notification/  C#
 ```
+
+## Desenvolvimento do frontend
+
+A estrutura e os comandos do serviço Yii2 estão em [services/web/README.md](services/web/README.md).
+O visual continua em Pico CSS e Video.js. jQuery é instalado pelo Composer e publicado pelo Yii2;
+os arquivos próprios de JS e CSS ficam em `src/public/js` e `src/public/css`.
+O build Docker instala as dependências a partir de `composer.lock`.

@@ -55,7 +55,9 @@ services:
       QUOTA_API_URL: http://quota:8082
       NOTIFICATION_API_URL: http://notification:8083
       IMPORTER_API_URL: http://importer:8084
+      COOKIE_VALIDATION_KEY: ${COOKIE_VALIDATION_KEY:-}
     ports: ["8080:80"]
+    volumes: [web-runtime:/var/www/app/runtime]
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -124,6 +126,7 @@ services:
       video: { condition: service_started }
 
 volumes:
+  web-runtime:
   pgdata:
   rabbitdata:
   storage:

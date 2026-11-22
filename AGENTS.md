@@ -31,7 +31,7 @@ demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
 
 | Caminho | O quê |
 |---|---|
-| `services/web` | PHP 8.3 + Apache. Login, páginas e repasse aos serviços via `call_service()` ([bootstrap.php](services/web/src/lib/bootstrap.php)). Banco `accounts`. URLs sem `.php` via [apache.conf](services/web/apache.conf). |
+| `services/web` | PHP 8.3 + Yii2 + Apache. Controllers, formulários, views e clientes HTTP com DI. Configuração em `src/config`, integrações em `src/services` e `src/http`. Banco `accounts`. Guia em [services/web/README.md](services/web/README.md). |
 | `services/video` | Go. Upload (202), **saga orquestrada** ([saga.go](services/video/saga.go)), revisão, serve a mídia local. Aceita o header `Idempotency-Key` no `POST /videos`. |
 | `services/scanner` | Go, sem estado, N réplicas competindo na fila. Engines em `scanner/engine` (`random`, `eicar`, `clamav`, decorator `Unstable`). |
 | `services/importer` | Go. Importa do YouTube com yt-dlp + ffmpeg (+ deno) e faz `POST /videos` em nome do usuário. |
@@ -70,7 +70,7 @@ demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
 **Novo serviço:**
 1. Banco em `infra/postgres/init.sql`.
 2. Serviço no `docker-compose.yml`, com healthcheck e `depends_on` com `service_healthy`.
-3. Se o web chamar o serviço, adicione-o ao `service_url()`.
+3. Se o web chamar o serviço, registre seu endpoint em `services/web/src/config/common.php` e crie o cliente em `src/services`.
 4. Atualize o README: diagrama, tabela de serviços e lista de bancos.
 
 **Novo provedor externo:** implemente a interface existente (`storage.Storage`, `engine.Engine`, `messaging.Bus`)
@@ -106,8 +106,22 @@ pwsh scripts\f3-duplicates.ps1; pwsh scripts\f4-poison.ps1; pwsh scripts\f5-conc
 
 SQL rápido: `docker compose exec -T postgres psql -U postgres -d video -c "select id,title,status from videos"`.
 
-Não há suíte de testes automatizados. Valide de ponta a ponta com a stack rodando, usando a API com os headers
+O web tem testes PHPUnit: `cd services/web`, `composer install`, `composer test` e `composer check-style`.
+Para os fluxos distribuídos, valide de ponta a ponta com a stack rodando, usando a API com os headers
 `X-User-Id`/`X-User-Name`, a UI ou os scripts acima.
+
+### Padrões do web
+
+- PSR-12 em PHP; dependências de serviços e repositórios por construtor, registradas no container Yii2.
+- Use constantes para status de vídeo/importação e códigos HTTP; não repita strings ou números nas validações.
+- Separe por uma linha em branco as instruções após o fechamento de blocos e as estruturas de controle
+  (`if`, `foreach`, `match`, etc.) que vêm após atribuições ou outras instruções. Preserve unidos `else`/`elseif`,
+  `catch`/`finally` e o fechamento de blocos externos.
+- Views só apresentam dados; chamadas HTTP e SQL ficam fora dos templates.
+- jQuery vem de `yii\web\YiiAsset`; não carregue outra cópia por CDN.
+- JS em `src/public/js/components` ou `src/public/js/pages`; CSS em `src/public/css`.
+- Registre arquivos via `AssetBundle` em `src/assets`; não adicione scripts, estilos ou handlers inline às views.
+- Formulários usam os helpers Yii2 e CSRF; alterações de estado usam POST (incluindo logout).
 
 ## Pegadinhas conhecidas
 
