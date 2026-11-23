@@ -301,7 +301,12 @@ func (s *Saga) reject(ctx context.Context, tx pgx.Tx, v Video, status, reason, d
 		return err
 	}
 
-	if err := s.store.Delete(ctx, s.stagingBucket, v.StorageKey); err != nil {
+	// Efeito externo dentro da transação: tem prazo curto e é best-effort, para que um storage
+	// fora do ar não segure o lock do vídeo nem impeça a compensação (F6).
+	deleteCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	if err := s.store.Delete(deleteCtx, s.stagingBucket, v.StorageKey); err != nil {
 		s.log.Error("could not delete staged file", "videoId", v.ID, "err", err)
 	}
 

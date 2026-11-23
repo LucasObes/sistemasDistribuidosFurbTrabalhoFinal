@@ -24,7 +24,7 @@ demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
 - O modo AWS local autorizado usa SNS/SQS no lugar do RabbitMQ, preservando os contratos e inbox/outbox.
 - **Envelope comum** em toda mensagem, documentado em `contracts/`.
 - **Health check** em todo serviço.
-- **Sobe com um único `docker compose up --build`.**
+- **Sobe com um único `docker compose up --build`** (modo da defesa: `docker compose -f docker-compose.ministack.yml up --build`).
 - **Requisitos R1–R6 e cenários de falha F1–F8:** a tabela no README aponta onde cada um está no código. Se mover
   código, atualize essas referências.
 
@@ -43,9 +43,9 @@ demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
 | `services/libs/dotnet/StreamHub.Shared` | Equivalente em C#: envelope, contratos, bus, inbox/outbox. |
 | `contracts/` | JSON Schemas do envelope e de cada evento, mais a tabela produtor → consumidor → fila. |
 | `infra/` | `postgres/init.sql` (um banco e um usuário por serviço), `rabbitmq/definitions.json` (filas, DLQs, bindings), MiniStack. |
-| `scripts/` | Testes de falha F3, F4 e F5 (PowerShell 7). |
+| `scripts/` | Testes de falha F3, F4 e F5 do modo RabbitMQ (PowerShell 7). Em `scripts/ministack`, os roteiros F1–F8 do modo MiniStack e `set-env.ps1`. |
 | `docker-compose.aws.yml` | Override que troca o storage para S3 (MiniStack). |
-| `docker-compose.ministack.yml` | Ambiente AWS local completo: S3, RDS, SNS/SQS e ECS. Inicie com `scripts/start-ministack.ps1`; detalhes em `infra/ministack/README.md`. |
+| `docker-compose.ministack.yml` | **Modo da defesa.** Ambiente AWS local completo: S3, RDS, SNS/SQS e ECS, com um único `docker compose -f docker-compose.ministack.yml up --build`. Provisionamento em `infra/ministack/provision.py` (também `set`/`scale`); detalhes em `infra/ministack/README.md`. |
 
 ## Espaçamento em todo o código próprio
 
@@ -69,6 +69,9 @@ demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
   - Handler que retorna erro → `basic.reject(requeue)` → DLQ após o `x-delivery-limit`.
   - Payload inválido → `messaging.ErrInvalidPayload`.
   - No RabbitMQ 4.3, `nack` **não** conta para o limite. Use `reject`.
+  - No SQS, falha = `ChangeMessageVisibility` curto (a fila conta os recebimentos e manda para a `-dlq`); a
+    mensagem só é apagada após o commit. Chamadas AWS em Go têm prazo de resposta; não remova.
+- **Efeito externo (S3) dentro de transação:** sempre com prazo e, na compensação, best-effort.
 - **Routing key = tipo do evento**, publicado no exchange topic `events`.
 
 ## Checklists
@@ -105,19 +108,25 @@ dotnet build services\quota\Quota.csproj
 
 # Testes de falha (com a stack rodando)
 pwsh scripts\f3-duplicates.ps1; pwsh scripts\f4-poison.ps1; pwsh scripts\f5-concurrency.ps1
+
+# Modo MiniStack (defesa): sobe tudo; roteiros F1–F8; troca de variável de um service ECS
+docker compose -f docker-compose.ministack.yml up -d --build
+pwsh scripts\ministack\f1-compensation.ps1        # ... f2 a f8
+pwsh scripts\ministack\set-env.ps1 scanner SCANNER_FAIL_RATE=1
 ```
 
-| Recurso | Endereço |
-|---|---|
-| web | `:8080` (admin/admin é avaliador) |
-| video | `:8081` |
-| quota | `:8082` |
-| notification | `:8083` |
-| importer | `:8084` |
-| RabbitMQ UI | `:15672` (streamhub/streamhub) |
-| Postgres | `:5432`. Superusuário postgres/postgres; cada banco tem usuário e senha iguais ao nome. |
+| Recurso | Modo local (RabbitMQ) | Modo MiniStack (defesa) |
+|---|---|---|
+| web | `:8080` (admin/admin é avaliador) | `:18080` |
+| video | `:8081` | `:18081` |
+| quota | `:8082` | `:18082` |
+| notification | `:8083` | `:18083` |
+| importer | `:8084` | `:18084` |
+| Broker | RabbitMQ UI `:15672` (streamhub/streamhub) | SNS/SQS em `:4566` |
+| Postgres | `:5432`. Superusuário postgres/postgres; cada banco tem usuário e senha iguais ao nome. | RDS: contêiner `ministack-rds-*` na rede `streamhub-ministack` (mesmos usuários) |
 
 SQL rápido: `docker compose exec -T postgres psql -U postgres -d video -c "select id,title,status from videos"`.
+No MiniStack: `docker exec $(docker ps -q --filter label=ministack=rds) psql -U postgres -d video -c "..."`.
 
 O web tem testes PHPUnit: `cd services/web`, `composer install`, `composer test` e `composer check-style`.
 Para os fluxos distribuídos, valide de ponta a ponta com a stack rodando, usando a API com os headers
@@ -153,6 +162,10 @@ Para os fluxos distribuídos, valide de ponta a ponta com a stack rodando, usand
 - **`init.sql` e `definitions.json` só são lidos na criação do volume ou no boot:**
   - Banco novo num volume existente: crie à mão com `psql -U postgres`.
   - Fila nova: `docker compose restart rabbitmq`.
+- **MiniStack:**
+  - Não fixe `hostname` no serviço `ministack` (o ECS descobre a rede das tarefas pelo hostname).
+  - Parar o MiniStack remove as tarefas ECS e o PostgreSQL do RDS; recupere com
+    `docker compose -f docker-compose.ministack.yml up -d` (dados voltam do volume). Encerre com `scripts/stop-ministack.ps1`.
 - **Autenticação:** é feita só pelo web (sessão PHP). Os serviços internos confiam nos headers `X-User-Id` e
   `X-User-Name`. Não exponha esse padrão como se fosse seguro.
 - **Mídia:**

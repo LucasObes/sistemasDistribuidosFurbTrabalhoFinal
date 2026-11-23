@@ -4,22 +4,71 @@ Trabalho final de Sistemas Distribuídos (FURB). Um usuário envia um vídeo. O 
 **quarentena (staging)** até passar pela **análise de vírus** e pela **revisão humana**. Só então é
 publicado em `/stream?id=<id>` e os **seguidores** do autor são notificados.
 
-## Como rodar
+## Como rodar (modo da defesa: AWS local com MiniStack)
+
+Requer só Docker Desktop. Um único comando constrói as imagens, sobe o [MiniStack](https://ministack.org)
+(AWS emulada, gratuita e sem conta), cria S3, SNS/SQS, RDS e o cluster ECS por script e executa os serviços
+como tarefas ECS:
 
 ```powershell
-docker compose up --build
+docker compose -f docker-compose.ministack.yml up --build
 ```
+
+O primeiro build leva alguns minutos. A stack está pronta quando o serviço `provision` imprime
+`MiniStack ready`.
 
 | O quê | Onde |
 |---|---|
-| Aplicação | http://localhost:8080 (avaliador: **admin / admin**) |
-| RabbitMQ (filas, DLQs) | http://localhost:15672 (streamhub / streamhub) |
-| Vídeo público | `http://localhost:8080/stream?id=<id>` (também `/page/stream?id=<id>`) |
+| Aplicação | http://localhost:18080 (avaliador: **admin / admin**) |
+| APIs | vídeo `:18081`, cota `:18082`, notificações `:18083`, importação `:18084` |
+| APIs AWS (MiniStack) | http://localhost:4566 |
+| Vídeo público | `http://localhost:18080/stream?id=<id>` (também `/page/stream?id=<id>`) |
+
+Para encerrar, use `pwsh scripts/stop-ministack.ps1`: só `docker compose down` não para as tarefas ECS nem o
+PostgreSQL criados pelo MiniStack. Detalhes e limites em [infra/ministack/README.md](infra/ministack/README.md).
+
+**Modo local alternativo (RabbitMQ + Postgres em contêiner, sem nuvem):** `docker compose up --build`,
+aplicação em http://localhost:8080 e RabbitMQ em http://localhost:15672 (streamhub / streamhub).
 
 Roteiro rápido: crie dois usuários, A e B. Em *Usuários*, B segue A. A envia um vídeo em *Meus vídeos*.
 Entre como `admin` em *Revisão* e aprove o vídeo. B recebe uma notificação com o link.
 
 ## Arquitetura
+
+Modo da defesa (AWS local). Os serviços rodam como tarefas ECS, trocam eventos por SNS/SQS, guardam os
+arquivos no S3 e usam um banco por serviço numa instância RDS PostgreSQL:
+
+```mermaid
+flowchart LR
+    browser([Navegador])
+    subgraph aws[MiniStack: AWS emulada]
+        subgraph ecs[ECS: cluster streamhub]
+            web["web<br/>PHP · login, páginas"]
+            video["video<br/>Go · upload, saga, revisão"]
+            scanner["scanner ×2–6<br/>Go · antivírus"]
+            quota["quota<br/>C# · cota de vídeos"]
+            notification["notification<br/>C# · seguir, notificações"]
+            importer["importer<br/>Go · yt-dlp"]
+        end
+        sns{{"SNS<br/>1 tópico por evento"}}
+        sqs{{"SQS<br/>1 fila por consumidor + DLQ"}}
+        rds[("RDS PostgreSQL<br/>1 banco por serviço")]
+        s3[("S3<br/>staging · videos")]
+    end
+    scaler["autoscaler<br/>escala o scanner pela fila"]
+    browser --> web
+    browser -- "vídeo (URL pré-assinada)" --> s3
+    web -- HTTP --> video & quota & notification & importer
+    importer -- "HTTP (upload)" --> video
+    video & scanner & quota & notification & importer -- publica --> sns
+    sns -- assinaturas --> sqs
+    sqs -- consome --> video & scanner & quota & notification & importer
+    video & scanner --> s3
+    web & video & quota & notification & importer --> rds
+    scaler -. "tamanho da fila → desiredCount" .-> scanner
+```
+
+Modo local alternativo (mesmo código, outras estratégias por variável de ambiente):
 
 ```mermaid
 flowchart LR
@@ -95,7 +144,7 @@ Cada recurso externo fica atrás de uma interface. A implementação é escolhid
 |---|---|---|---|
 | Armazenamento | `Storage` ([storage.go](services/libs/go/storage/storage.go)) | `local` (padrão, volume Docker), `s3` (AWS, MiniStack, Cloudflare R2, MinIO…) | `STORAGE_DRIVER` |
 | Antivírus | `Engine` ([engine.go](services/scanner/engine/engine.go)) | `random` (padrão), `eicar`, `clamav` | `SCANNER_DRIVER` |
-| Mensageria | `Bus` ([bus.go](services/libs/go/messaging/bus.go)), `IMessageBus` ([IMessageBus.cs](services/libs/dotnet/StreamHub.Shared/IMessageBus.cs)) | `rabbitmq` | `BROKER_DRIVER` |
+| Mensageria | `Bus` ([bus.go](services/libs/go/messaging/bus.go)), `IMessageBus` ([IMessageBus.cs](services/libs/dotnet/StreamHub.Shared/IMessageBus.cs)) | `rabbitmq` (padrão), `sqs` (SNS/SQS: [sqs.go](services/libs/go/messaging/sqs.go), [SqsBus.cs](services/libs/dotnet/StreamHub.Shared/SqsBus.cs)) | `BROKER_DRIVER` |
 | Banco | connection string | Postgres local ou gerenciado (RDS etc.) | `DATABASE_URL` |
 
 Para usar S3 (emulado pelo [MiniStack](https://hub.docker.com/r/ministackorg/ministack)), rode o comando abaixo. Os
@@ -114,21 +163,49 @@ Para adicionar um provedor novo, implemente a interface e inclua um `case` na fa
 | **R1** At-least-once + idempotência | Cada consumidor grava o `messageId` em `processed_messages` **na mesma transação** do efeito. Os eventos são publicados via **outbox**, gravado na mesma transação da mudança de estado. | Go: `MarkProcessed`/`Enqueue` em [libs/go/postgres](services/libs/go/postgres/postgres.go) (usado por `video` e `importer`). C#: [Messaging.cs](services/libs/dotnet/StreamHub.Shared/Messaging.cs) |
 | **R2** Concorrência | O recurso escasso é a cota. `UPDATE quotas SET used = used + 1 WHERE used < quota_limit` é atômico. Na saga, `SELECT … FOR UPDATE` checa o estado esperado. | `ReserveAsync` em [PostgresQuotaStore.cs](services/quota/PostgresQuotaStore.cs), `lockVideo` em [video/saga.go](services/video/saga.go) |
 | **R3** API assíncrona | `POST /videos` responde **202** com o `id`. A página consulta o status a cada 3s. | `upload` em [video/api.go](services/video/api.go), [VideoController](services/web/src/controllers/VideoController.php), [videos.js](services/web/src/public/js/pages/videos.js) |
-| **R4** Consumidores concorrentes | O `scanner` roda com 2 réplicas na fila `scanner.scan-requested` (prefetch 1). | [docker-compose.yml](docker-compose.yml) |
+| **R4** Consumidores concorrentes | O `scanner` roda com 2 tarefas ECS (até 6, pelo autoescalador) na fila `scanner-scan-requested`, uma mensagem por vez. | [provision.py](infra/ministack/provision.py), [scaler.py](infra/ministack/scaler.py) |
 | **R5** Dependência instável | O decorator `Unstable` envolve o antivírus: `SCANNER_LATENCY_MS`, `SCANNER_FAIL_RATE`, `SCANNER_INFECTED_RATE`. | [scanner/engine/engines.go](services/scanner/engine/engines.go) |
-| **R6** Reconexão | Go: loop de reconexão no consumidor. C#: `AutomaticRecoveryEnabled`. Enquanto o broker está fora, o outbox guarda os eventos. | [rabbitmq.go](services/libs/go/messaging/rabbitmq.go), [RabbitMqBus.cs](services/libs/dotnet/StreamHub.Shared/RabbitMqBus.cs) |
+| **R6** Reconexão | Os consumidores SQS refazem a conexão em laço (com prazo de resposta, para não pendurar numa conexão morta). Enquanto o broker está fora, o outbox guarda os eventos. No RabbitMQ: laço de reconexão (Go) e `AutomaticRecoveryEnabled` (C#). | [sqs.go](services/libs/go/messaging/sqs.go), [SqsBus.cs](services/libs/dotnet/StreamHub.Shared/SqsBus.cs), [rabbitmq.go](services/libs/go/messaging/rabbitmq.go), [RabbitMqBus.cs](services/libs/dotnet/StreamHub.Shared/RabbitMqBus.cs) |
 
 **Ordenação (R4):** com réplicas, não há garantia de ordem entre mensagens. Por isso, apenas o `video`
 muda o estado do vídeo, e toda transição confere o estado atual. Mensagens fora de ordem ou atrasadas
 (por exemplo, um resultado de scan que chega depois do timeout) são descartadas e registradas no log.
 
-**Mensagens venenosas:** as filas são *quorum queues* com `x-delivery-limit: 3`. Em caso de falha, o consumidor faz
-`basic.reject(requeue)` (desde o RabbitMQ 4.3, `nack` não conta para o limite). Após 4 tentativas, a mensagem
-vai para `<fila>.dlq`. A topologia está em [definitions.json](infra/rabbitmq/definitions.json).
+**Mensagens venenosas:** no SQS, a mensagem só é apagada depois que o handler confirma a transação. Em caso de
+falha, ela volta para a fila após 3 s (`ChangeMessageVisibility`), e a fila a manda para `<fila>-dlq` no 4º
+recebimento (`maxReceiveCount`). Durante um processamento longo, a visibilidade (30 s) é renovada. No RabbitMQ, as
+filas são *quorum queues* com `x-delivery-limit: 3` e o consumidor faz `basic.reject(requeue)` (desde o RabbitMQ 4.3,
+`nack` não conta para o limite). Topologias: [provision.py](infra/ministack/provision.py) e
+[definitions.json](infra/rabbitmq/definitions.json).
 
 ## Cenários de falha (demonstração)
 
-Os scripts usam PowerShell 7 (`pwsh`).
+Os roteiros usam PowerShell 7 (`pwsh`) e rodam com a stack MiniStack no ar. Cada um provoca a falha, mostra o
+resultado pela API, pelos logs das tarefas ECS e por consultas SQL no RDS, e depois desfaz a configuração. Os
+parâmetros de falha (R5) mudam em execução com uma nova revisão da task definition, sem reiniciar os demais
+serviços: `pwsh scripts/ministack/set-env.ps1 scanner SCANNER_FAIL_RATE=1`.
+
+| # | Roteiro | O que observar |
+|---|---|---|
+| **F1** Compensação | `pwsh scripts/ministack/f1-compensation.ps1` | Antivírus com 100% de falha: vídeo `REJECTED` (`SCAN_ERROR`), arquivo apagado do S3, cota reservada e devolvida, dono notificado e a linha do tempo da saga no banco |
+| **F2** Serviço morre | `pwsh scripts/ministack/f2-kill-consumer.ps1` | `docker kill` na tarefa do scanner que começou o scan: a mensagem reaparece no SQS após a visibilidade (30 s), outra réplica analisa e há uma única transição para `IN_REVIEW` |
+| **F3** Duplicata | `pwsh scripts/ministack/f3-duplicates.ps1` | 5 publicações do mesmo `messageId` geram 1 notificação. O inbox tem uma linha e os logs mostram `duplicate … ignored` |
+| **F4** Venenosa | `pwsh scripts/ministack/f4-poison.ps1` | Logs `attempt=1..4`, depois a mensagem vai para `*-dlq`. Uma mensagem válida publicada em seguida é processada normalmente |
+| **F5** Corrida | `pwsh scripts/ministack/f5-concurrency.ps1` | 100 uploads simultâneos do mesmo usuário (cota 10): **exatamente 10** reservas e 90 `REJECTED_QUOTA` |
+| **F6** Broker fora | `pwsh scripts/ministack/f6-broker-down.ps1` | O MiniStack sai da rede por 30 s. Uma revisão feita nesse intervalo grava `VideoRejected` no outbox. Quando o broker volta, os consumidores reconectam sozinhos, o outbox drena e a cota é devolvida |
+| **F7** Resposta tardia | `pwsh scripts/ministack/f7-late-response.ps1` | Scan de 15 s com timeout de 6 s: `REJECTED` (`SCAN_TIMEOUT`) com compensação. O resultado que chega depois é descartado (`late or duplicate scan result discarded`) |
+| **F8** Escala | `pwsh scripts/ministack/f8-scale.ps1` | 3 tarefas do scanner dividem os scans (contagem por réplica no banco) e nenhum vídeo passa duas vezes por `IN_REVIEW` |
+
+Arquivo infectado de verdade: o antivírus padrão do modo MiniStack é o `eicar`, então um arquivo com a assinatura
+de teste EICAR é recusado (`VIRUS_FOUND`).
+
+**F6 e a "queda do MiniStack":** o MiniStack também emula o ECS e o RDS e, ao ser parado, remove as tarefas e o
+PostgreSQL que criou. Isso equivale a derrubar a região inteira, não só o broker. Por isso a F6 corta apenas a rede
+do emulador. Se o professor pedir a queda total, a recuperação é rodar de novo
+`docker compose -f docker-compose.ministack.yml up -d`: o RDS volta do volume persistido, com os dados intactos,
+e o outbox drena o que ficou pendente.
+
+### Modo local (RabbitMQ)
 
 | # | Como provocar | O que observar |
 |---|---|---|
@@ -147,20 +224,28 @@ Para um demo previsível, use `$env:SCANNER_INFECTED_RATE=0` (o padrão marca 10
 Para ver o estado nos bancos: `docker compose exec postgres psql -U postgres -d video -c "select status, count(*) from videos group by 1"`
 (bancos disponíveis: `accounts`, `video`, `quota`, `notification`, `importer`).
 
-## Nuvem
+## Nuvem (MiniStack)
 
-Por padrão, tudo roda local: storage em volume, Postgres e RabbitMQ em contêiner. A mensageria é o RabbitMQ em
-contêiner, então, para cumprir as 3 categorias de nuvem exigidas, as outras duas precisam ser serviços gerenciados:
+O modo da defesa consome quatro categorias de serviços AWS, emulados pelo MiniStack e criados por script
+([provision.py](infra/ministack/provision.py)), nunca à mão:
 
-* **Armazenamento de objetos:** S3 via MiniStack (`docker-compose.aws.yml`), já implementado.
-* **Banco de dados:** RDS (no MiniStack ou na AWS). Basta apontar `DATABASE_URL` para ele, sem mudar o código.
+| Categoria | Serviço | Por que ele |
+|---|---|---|
+| Mensageria | **SNS + SQS** | SNS faz o fan-out de um evento para vários interessados (ex.: `VideoPublished` → notification e quota); cada consumidor tem a sua fila SQS com DLQ, visibilidade e reentrega |
+| Banco de dados | **RDS PostgreSQL** | Transações ACID para inbox, outbox e guardas de estado da saga na mesma transação; um banco e um usuário por serviço |
+| Armazenamento de objetos | **S3** | Quarentena (`staging`) separada dos vídeos aprovados (`videos`); o navegador baixa por URL pré-assinada, sem passar pelos serviços |
+| Computação | **ECS** | Cada serviço é uma task definition; o scanner escala de 2 a 6 tarefas pelo tamanho da fila |
+
+Endpoints, credenciais e nomes de filas vêm de variáveis de ambiente. Para a AWS real, basta trocar
+`AWS_ENDPOINT_URL` e as credenciais, sem mudar o código.
 
 ## Estrutura
 
 ```
 contracts/            JSON Schemas do envelope e dos eventos
 infra/                Postgres (bancos por serviço), RabbitMQ (filas/DLQs), MiniStack (buckets)
-scripts/              Demos F3, F4, F5
+scripts/ministack/    Roteiros F1–F8 do modo MiniStack (modo da defesa)
+scripts/              Roteiros F3, F4, F5 do modo local (RabbitMQ)
 services/
   libs/go             mensageria, storage e contratos compartilhados (Go)
   libs/dotnet         mensageria, inbox/outbox e contratos compartilhados (C#)
@@ -182,12 +267,6 @@ A composição de dependências, os adapters e os comandos de teste Go/C# estão
 [services/BACKEND.md](services/BACKEND.md). Os testes podem ser executados integralmente em Docker,
 sem instalar Go ou .NET na máquina. O script `scripts/test-backends.ps1` valida integrações e concorrência
 com asserções e espera pelos estados finais.
-# Ambiente AWS local completo
-
-O modo MiniStack com S3, RDS PostgreSQL, SNS/SQS, ECS e escala local do scanner está documentado
-em [infra/ministack/README.md](infra/ministack/README.md). Inicie com
-`pwsh scripts/start-ministack.ps1` e acesse http://localhost:18080.
-A stack padrão e o override S3 anterior continuam disponíveis.
 
 ## Painel de carga e autoescala
 

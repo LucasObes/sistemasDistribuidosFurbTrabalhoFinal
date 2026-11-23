@@ -1,7 +1,28 @@
+# StreamHub no modo AWS local (modo da defesa): sobe tudo com um único comando.
+#   docker compose -f docker-compose.ministack.yml up --build
+# Aplicação: http://localhost:18080 (admin/admin)   APIs AWS (MiniStack): http://localhost:4566
+#
+# Ordem: constrói as seis imagens → inicia o MiniStack → "provision" cria S3, SNS/SQS, RDS e
+# os services ECS (que executam as imagens) → inicia o controlador de escala do scanner.
 name: streamhub-ministack
+
+# Os serviços de imagem só constroem a imagem usada pelas tarefas ECS e terminam na hora:
+# quem executa a aplicação é o ECS do MiniStack, não o Compose.
+x-image: &image
+  entrypoint: ["true"]
+  network_mode: none
+  restart: "no"
+
+x-aws: &aws
+  AWS_ENDPOINT_URL: http://ministack:4566
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
 
 services:
   ministack:
+    # Não fixe "hostname": o ECS do MiniStack acha a própria rede (e a das tarefas) pelo hostname
+    # do contêiner. Com outro valor, as tarefas caem na rede bridge e não resolvem "ministack".
     image: ministackorg/ministack:1.5.43
     environment:
       MINISTACK_HOST: ministack
@@ -20,16 +41,63 @@ services:
       timeout: 3s
       retries: 30
 
+  web-image:
+    <<: *image
+    image: streamhub-ministack/web:dev
+    build: { context: ./services, dockerfile: web/Dockerfile }
+
+  video-image:
+    <<: *image
+    image: streamhub-ministack/video:dev
+    build: { context: ./services, dockerfile: video/Dockerfile }
+
+  scanner-image:
+    <<: *image
+    image: streamhub-ministack/scanner:dev
+    build: { context: ./services, dockerfile: scanner/Dockerfile }
+
+  quota-image:
+    <<: *image
+    image: streamhub-ministack/quota:dev
+    build: { context: ./services, dockerfile: quota/Dockerfile }
+
+  notification-image:
+    <<: *image
+    image: streamhub-ministack/notification:dev
+    build: { context: ./services, dockerfile: notification/Dockerfile }
+
+  importer-image:
+    <<: *image
+    image: streamhub-ministack/importer:dev
+    build: { context: ./services, dockerfile: importer/Dockerfile }
+
+  # Infraestrutura como script: idempotente, roda a cada "up" e reaplica a configuração.
   provision:
     build: ./infra/ministack
-    environment: &aws
-      AWS_ENDPOINT_URL: http://ministack:4566
-      AWS_DEFAULT_REGION: us-east-1
-      AWS_ACCESS_KEY_ID: test
-      AWS_SECRET_ACCESS_KEY: test
+    environment:
+      <<: *aws
+      # eicar: arquivo com a assinatura EICAR é "infectado"; os demais passam. Parâmetros de
+      # falha (R5) mudam em execução com scripts/ministack/set-env.ps1, sem novo deploy.
+      SCANNER_DRIVER: ${SCANNER_DRIVER:-eicar}
+      SCANNER_INFECTED_RATE: ${SCANNER_INFECTED_RATE:-0}
+      SCANNER_LATENCY_MS: ${SCANNER_LATENCY_MS:-2000}
+      SCANNER_FAIL_RATE: ${SCANNER_FAIL_RATE:-0}
+      SCAN_TIMEOUT_SECONDS: ${SCAN_TIMEOUT_SECONDS:-60}
+    volumes:
+      # Retoma o PostgreSQL do RDS, que fica fora do Compose, depois de reiniciar a máquina.
+      - /var/run/docker.sock:/var/run/docker.sock
+    extra_hosts:
+      - host.docker.internal:host-gateway
     depends_on:
-      ministack: {condition: service_healthy}
+      ministack: { condition: service_healthy }
+      web-image: { condition: service_completed_successfully }
+      video-image: { condition: service_completed_successfully }
+      scanner-image: { condition: service_completed_successfully }
+      quota-image: { condition: service_completed_successfully }
+      notification-image: { condition: service_completed_successfully }
+      importer-image: { condition: service_completed_successfully }
     command: ["python", "provision.py"]
+    restart: "no"
 
   autoscaler:
     build: ./infra/ministack
@@ -41,6 +109,8 @@ services:
       SCANNER_SCALE_IN_SECONDS: "300"
     command: ["python", "scaler.py"]
     restart: unless-stopped
+    depends_on:
+      provision: { condition: service_completed_successfully }
 
 networks:
   default:

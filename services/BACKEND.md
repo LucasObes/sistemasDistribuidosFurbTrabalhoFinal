@@ -26,9 +26,14 @@ Storage, engines e mensageria continuam atrás das interfaces existentes.
 O adaptador SNS/SQS é selecionado com `BROKER_DRIVER=sqs`, `AWS_REGION`, `AWS_ENDPOINT_URL`
 (opcional na AWS real) e `SNS_TOPIC_PREFIX` (ARN até `streamhub-`, incluindo o hífen).
 Os clientes AWS ficam nos adapters; o outbox conserva o envelope e o messageId em republicações.
-Cada consumidor lê uma mensagem por vez, renova a invisibilidade durante o trabalho e só a exclui
-após o handler confirmar sua transação. Falhas permanecem para reentrega e DLQ. Filas lógicas
-com pontos são convertidas para nomes SQS com hífens. O modo RabbitMQ continua sendo o padrão.
+Cada consumidor lê uma mensagem por vez, renova a visibilidade durante o trabalho e só a exclui
+após o handler confirmar sua transação. Uma falha devolve a mensagem à fila após
+`SQS_RETRY_DELAY_SECONDS` (padrão 3), e a fila aplica a DLQ pelo número de recebimentos; a
+visibilidade é `SQS_VISIBILITY_SECONDS` (padrão 30). No desligamento, a mensagem em processamento
+é devolvida na hora. O long poll é curto (5 s) e, em Go, os clientes AWS têm prazo de resposta
+(15 s no SQS/SNS, 30 s no S3) para não pendurar numa conexão morta. Filas lógicas com pontos são
+convertidas para nomes SQS com hífens. O modo RabbitMQ continua sendo o padrão do código; o modo
+da defesa (MiniStack) seleciona `sqs` no provisionamento.
 
 ## C# / .NET
 
@@ -56,6 +61,8 @@ Essas garantias não significam processamento exatamente uma vez. O scanner pode
 e entregas concorrentes de uma importação podem repetir o download; a chave de idempotência evita
 criar dois vídeos para a mesma importação. A movimentação/exclusão no storage continua sendo um
 efeito externo à transação SQL e ainda pode precisar de reconciliação em falhas entre essas etapas.
+Por isso a exclusão do staging na compensação tem prazo (10 s) e é best-effort: um storage fora do
+ar não segura o lock do vídeo nem impede a rejeição.
 As APIs internas continuam confiando nos headers de usuário encaminhados pelo web.
 
 ## Testes sem instalar SDKs na máquina

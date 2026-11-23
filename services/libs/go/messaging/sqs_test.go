@@ -18,6 +18,8 @@ type testQueue struct {
 	deleted     bool
 	deleteError error
 	name        string
+	retryDelay  int32
+	retried     bool
 }
 
 func (q *testQueue) GetQueueUrl(_ context.Context, in *sqs.GetQueueUrlInput, _ ...func(*sqs.Options)) (*sqs.GetQueueUrlOutput, error) {
@@ -40,6 +42,12 @@ func (q *testQueue) DeleteMessage(_ context.Context, _ *sqs.DeleteMessageInput, 
 	return &sqs.DeleteMessageOutput{}, q.deleteError
 }
 
+func (q *testQueue) ChangeMessageVisibility(_ context.Context, in *sqs.ChangeMessageVisibilityInput, _ ...func(*sqs.Options)) (*sqs.ChangeMessageVisibilityOutput, error) {
+	q.retried = in.VisibilityTimeout == q.retryDelay
+
+	return &sqs.ChangeMessageVisibilityOutput{}, nil
+}
+
 func TestSQSConfirmsOnlySuccessfulHandlers(t *testing.T) {
 	for _, tc := range []struct {
 		name, body      string
@@ -54,9 +62,9 @@ func TestSQSConfirmsOnlySuccessfulHandlers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			queue := &testQueue{cancel: cancel, body: tc.body}
+			queue := &testQueue{cancel: cancel, body: tc.body, retryDelay: 3}
 
-			bus := &SQSBus{queues: queue}
+			bus := &SQSBus{queues: queue, timing: SQSTiming{Visibility: 30, RetryDelay: 3}}
 
 			called := false
 			bus.consume(ctx, "quota.events", func(context.Context, Envelope) error {
@@ -66,6 +74,11 @@ func TestSQSConfirmsOnlySuccessfulHandlers(t *testing.T) {
 
 			if queue.name != "quota-events" || called != tc.called || queue.deleted != tc.deleted {
 				t.Fatalf("queue=%s called=%v deleted=%v", queue.name, called, queue.deleted)
+			}
+
+			// Falha (ou mensagem venenosa) volta para a fila após o atraso curto, não após a visibilidade inteira.
+			if queue.retried == tc.deleted {
+				t.Fatalf("retried=%v deleted=%v", queue.retried, queue.deleted)
 			}
 		})
 	}

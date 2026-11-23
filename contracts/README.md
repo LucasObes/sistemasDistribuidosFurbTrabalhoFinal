@@ -20,6 +20,11 @@ Além das mensagens, o importer chama o video-service por HTTP (`POST /videos`) 
 Todas as filas são *quorum queues* com `x-delivery-limit: 3`. Uma mensagem que falha 3 vezes
 vai para `<fila>.dlq` (exchange `dlx`). Topologia em [`infra/rabbitmq/definitions.json`](../infra/rabbitmq/definitions.json).
 
+**Modo MiniStack (SNS/SQS, modo da defesa):** o mesmo envelope e os mesmos consumidores. Cada tipo de evento é um
+tópico SNS `streamhub-<Tipo>` (no lugar da routing key), e cada fila da tabela vira uma fila SQS com hífens no lugar
+dos pontos (ex.: `quota.events` → `quota-events`), assinante dos tópicos que consome, com DLQ `<fila>-dlq` no 4º
+recebimento. Topologia em [`infra/ministack/provision.py`](../infra/ministack/provision.py).
+
 Exemplo:
 
 ```json

@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 	"net/url"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
@@ -31,7 +33,14 @@ type S3 struct {
 }
 
 func NewS3(ctx context.Context, c S3Config) (*S3, error) {
-	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(c.Region))
+	// Sem prazo para a resposta, uma conexão keep-alive para um endpoint que sumiu da rede
+	// pendura a chamada (e a transação que a espera). O prazo vale depois do envio do corpo,
+	// então uploads grandes não são afetados.
+	httpClient := awshttp.NewBuildableClient().WithTransportOptions(func(t *http.Transport) {
+		t.ResponseHeaderTimeout = 30 * time.Second
+	})
+
+	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion(c.Region), config.WithHTTPClient(httpClient))
 
 	if err != nil {
 		return nil, err

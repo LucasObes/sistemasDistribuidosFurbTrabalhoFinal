@@ -1,6 +1,6 @@
 // Package messaging define o envelope comum a todas as mensagens e a
 // abstração do broker. O código de negócio só conhece a interface Bus;
-// a implementação concreta (RabbitMQ hoje, SQS/SNS amanhã) é escolhida
+// a implementação concreta (RabbitMQ ou SNS/SQS) é escolhida
 // pela variável de ambiente BROKER_DRIVER.
 package messaging
 
@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"streamhub/libs/config"
 )
 
 // Envelope é o formato obrigatório de toda mensagem (ver contracts/envelope.schema.json).
@@ -88,7 +90,21 @@ func NewBusFromEnv(getenv func(string) string) (Bus, error) {
 
 	switch driver {
 	case "sqs":
-		return NewSQSBus(getenv("AWS_ENDPOINT_URL"), getenv("AWS_REGION"), getenv("SNS_TOPIC_PREFIX"))
+		visibility, err := config.PositiveInt(getenv, "SQS_VISIBILITY_SECONDS", 30)
+
+		if err != nil {
+			return nil, err
+		}
+
+		retryDelay, err := config.PositiveInt(getenv, "SQS_RETRY_DELAY_SECONDS", 3)
+
+		if err != nil {
+			return nil, err
+		}
+
+		return NewSQSBus(getenv("AWS_ENDPOINT_URL"), getenv("AWS_REGION"), getenv("SNS_TOPIC_PREFIX"),
+			SQSTiming{Visibility: int32(visibility), RetryDelay: int32(retryDelay)})
+
 	case "rabbitmq":
 		url := getenv("RABBITMQ_URL")
 
