@@ -12,8 +12,9 @@ COPY libs/go ./libs/go
 COPY video ./video
 COPY scanner ./scanner
 COPY importer ./importer
+COPY loadtest ./loadtest
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    set -eu; for module in libs/go video scanner importer; do \
+    set -eu; for module in libs/go video scanner importer loadtest; do \
         (cd "$module" && go test -race ./... && go vet ./...); \
     done

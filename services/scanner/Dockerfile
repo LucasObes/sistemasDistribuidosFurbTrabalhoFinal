@@ -3,7 +3,8 @@ WORKDIR /src
 COPY libs/go/ ./libs/go/
 COPY scanner/ ./scanner/
 WORKDIR /src/scanner
-RUN go mod download && CGO_ENABLED=0 go build -o /out/scanner .
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go mod download && CGO_ENABLED=0 go build -o /out/scanner .
 
 FROM alpine:3.22
 COPY --from=build /out/scanner /usr/local/bin/scanner

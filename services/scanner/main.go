@@ -56,6 +56,7 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
+
 	slog.Info("scanner started", "engine", eng.Name())
 
 	if err := httpserver.Run(ctx, &http.Server{Addr: ":8090", Handler: mux}); err != nil {

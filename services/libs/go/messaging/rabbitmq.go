@@ -127,6 +127,7 @@ func (b *RabbitBus) Consume(ctx context.Context, queue string, prefetch int, h H
 		}
 
 		slog.Warn("broker connection lost, reconnecting in 3s", "queue", queue, "err", err)
+
 		select {
 		case <-ctx.Done():
 			return

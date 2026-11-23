@@ -25,6 +25,7 @@ type engineProbe struct {
 }
 
 func (e engineProbe) Name() string { return "test" }
+
 func (e engineProbe) Scan(context.Context, io.Reader) (engine.Verdict, error) {
 	return engine.Verdict{Infected: e.infected}, e.err
 }
@@ -53,8 +54,10 @@ func TestWorkerVerdictsAndPublishFailure(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			publisher := &publisherProbe{err: test.publishError}
+
 			worker := NewWorker(readerProbe{}, test.engine, publisher, slog.New(slog.NewTextHandler(io.Discard, nil)), "scanner-1")
 			request, _ := messaging.NewEnvelope(contracts.TypeScanRequested, "correlation", contracts.ScanRequested{VideoID: "video", Bucket: "staging", Key: "key"})
+
 			err := worker.Handle(context.Background(), request)
 
 			if !errors.Is(err, test.publishError) {

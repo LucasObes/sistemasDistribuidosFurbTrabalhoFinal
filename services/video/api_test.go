@@ -37,7 +37,9 @@ func (storageProbe) SignedURL(context.Context, string, string, time.Duration) (s
 
 func TestAPIQueriesInjectedRepository(t *testing.T) {
 	repo := &videoRepositoryProbe{}
+
 	api := NewAPI(repo, nil, nil, SagaOptions{})
+
 	mux := http.NewServeMux()
 	api.routes(mux)
 	response := httptest.NewRecorder()
@@ -58,6 +60,7 @@ func TestAPIQueriesInjectedRepository(t *testing.T) {
 
 func TestPublishedVideoIncludesPlaybackURL(t *testing.T) {
 	api := NewAPI(&videoRepositoryProbe{}, nil, storageProbe{}, SagaOptions{PublicBucket: "videos"})
+
 	mux := http.NewServeMux()
 	api.routes(mux)
 	response := httptest.NewRecorder()

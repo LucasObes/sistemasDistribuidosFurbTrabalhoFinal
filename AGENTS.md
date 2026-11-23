@@ -21,6 +21,7 @@ demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
 ## Requisitos do professor (não quebre)
 
 - **≥ 4 microsserviços**, com comunicação **assíncrona** via RabbitMQ.
+- O modo AWS local autorizado usa SNS/SQS no lugar do RabbitMQ, preservando os contratos e inbox/outbox.
 - **Envelope comum** em toda mensagem, documentado em `contracts/`.
 - **Health check** em todo serviço.
 - **Sobe com um único `docker compose up --build`.**
@@ -35,6 +36,7 @@ demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
 | `services/video` | Go. Upload (202), **saga orquestrada** ([saga.go](services/video/saga.go)), revisão, serve a mídia local. Aceita o header `Idempotency-Key` no `POST /videos`. |
 | `services/scanner` | Go, sem estado, N réplicas competindo na fila. Engines em `scanner/engine` (`random`, `eicar`, `clamav`, decorator `Unstable`). |
 | `services/importer` | Go. Importa do YouTube com yt-dlp + ffmpeg (+ deno) e faz `POST /videos` em nome do usuário. |
+| `services/loadtest` | Ferramenta Go de carga/observação, fora do ECS. Painel em :18085, cliente HTTP injetado, métricas ECS/SQS/Docker e assets separados. Guia no README do serviço. |
 | `services/quota` | C# (.NET 10, minimal API). Cota de vídeos por usuário. |
 | `services/notification` | C#. Quem segue quem e as notificações. |
 | `services/libs/go` | Módulo `streamhub/libs`: `contracts` (eventos), `messaging` (Bus/RabbitMQ), `postgres` (Connect, InTx, inbox `MarkProcessed`, outbox `Enqueue` + relay), `storage` (local/S3). |
@@ -43,6 +45,17 @@ demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
 | `infra/` | `postgres/init.sql` (um banco e um usuário por serviço), `rabbitmq/definitions.json` (filas, DLQs, bindings), MiniStack. |
 | `scripts/` | Testes de falha F3, F4 e F5 (PowerShell 7). |
 | `docker-compose.aws.yml` | Override que troca o storage para S3 (MiniStack). |
+| `docker-compose.ministack.yml` | Ambiente AWS local completo: S3, RDS, SNS/SQS e ECS. Inicie com `scripts/start-ministack.ps1`; detalhes em `infra/ministack/README.md`. |
+
+## Espaçamento em todo o código próprio
+
+- Separe com uma linha em branco a instrução seguinte ao fechamento de função ou bloco.
+- Separe estruturas de controle (`if`, `foreach`, `for`, `switch`, `match`, `try` etc.) das
+  atribuições e instruções anteriores. A convenção vale também para backends e scripts.
+- Preserve unidos `else`/`elseif`, `catch`/`finally`, os fechamentos externos e as cadeias de chamadas.
+- Não altere dependências, arquivos gerados, conteúdo de strings ou HTML emitido pelas views.
+- Confira com `python scripts/check-spacing.py`; use `--fix` para aplicar os ajustes de espaços.
+- Mantenha também os formatadores e verificadores de cada linguagem (gofmt, PSR-12 etc.).
 
 ## Padrões obrigatórios de mensageria
 

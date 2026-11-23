@@ -87,6 +87,8 @@ func NewBusFromEnv(getenv func(string) string) (Bus, error) {
 	}
 
 	switch driver {
+	case "sqs":
+		return NewSQSBus(getenv("AWS_ENDPOINT_URL"), getenv("AWS_REGION"), getenv("SNS_TOPIC_PREFIX"))
 	case "rabbitmq":
 		url := getenv("RABBITMQ_URL")
 

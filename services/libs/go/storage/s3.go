@@ -66,11 +66,13 @@ func (s *S3) Put(ctx context.Context, bucket, key string, body io.ReadSeeker, si
 		ContentLength: aws.Int64(size),
 		ContentType:   aws.String(contentType),
 	})
+
 	return err
 }
 
 func (s *S3) Open(ctx context.Context, bucket, key string) (io.ReadCloser, error) {
 	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
+
 	var nsk *types.NoSuchKey
 
 	if errors.As(err, &nsk) {
@@ -100,6 +102,7 @@ func (s *S3) Move(ctx context.Context, srcBucket, srcKey, dstBucket, dstKey stri
 
 func (s *S3) Delete(ctx context.Context, bucket, key string) error {
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
+
 	return err
 }
 

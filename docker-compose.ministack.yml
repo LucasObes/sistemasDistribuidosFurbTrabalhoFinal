@@ -1,0 +1,51 @@
+name: streamhub-ministack
+
+services:
+  ministack:
+    image: ministackorg/ministack:1.5.43
+    environment:
+      MINISTACK_HOST: ministack
+      DOCKER_NETWORK: streamhub-ministack
+      PERSIST_STATE: "1"
+      S3_PERSIST: "1"
+      RDS_PERSIST: "1"
+    ports: ["4566:4566"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - state:/tmp/ministack-state
+      - objects:/tmp/ministack-data/s3
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4566/_ministack/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  provision:
+    build: ./infra/ministack
+    environment: &aws
+      AWS_ENDPOINT_URL: http://ministack:4566
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    depends_on:
+      ministack: {condition: service_healthy}
+    command: ["python", "provision.py"]
+
+  autoscaler:
+    build: ./infra/ministack
+    environment:
+      <<: *aws
+      SCANNER_MIN_TASKS: "2"
+      SCANNER_MAX_TASKS: "6"
+      SCANNER_BACKLOG_PER_TASK: "5"
+      SCANNER_SCALE_IN_SECONDS: "300"
+    command: ["python", "scaler.py"]
+    restart: unless-stopped
+
+networks:
+  default:
+    name: streamhub-ministack
+
+volumes:
+  state:
+  objects:

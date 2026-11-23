@@ -61,6 +61,7 @@
                 }
             }).fail(function (xhr) {
                 var body = xhr.responseJSON || {};
+
                 $message.text('Falha no envio: ' + (body.error || body.message || 'verifique a conexão.'));
             }).always(function () {
                 $button.prop('disabled', false);

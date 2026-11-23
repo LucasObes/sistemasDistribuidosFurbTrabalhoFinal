@@ -1,0 +1,32 @@
+services:
+  provision:
+    environment:
+      SCANNER_DRIVER: eicar
+      SCANNER_LATENCY_MS: "2000"
+      SCANNER_FAIL_RATE: "0"
+      SCAN_TIMEOUT_SECONDS: "300"
+
+  autoscaler:
+    environment:
+      SCANNER_SCALE_IN_SECONDS: "30"
+
+  loadtest:
+    build:
+      context: ./services
+      dockerfile: loadtest/Dockerfile
+    environment:
+      AWS_ENDPOINT_URL: http://ministack:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      ECS_CLUSTER: streamhub
+      DOCKER_NETWORK: streamhub-ministack
+      VIDEO_API_URL: http://host.docker.internal:18081
+      SCANNER_QUEUE: scanner-scan-requested
+    ports: ["127.0.0.1:18085:8085"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    depends_on:
+      ministack: {condition: service_healthy}

@@ -5,6 +5,7 @@ param([long]$OwnerId = 1)
 
 $ErrorActionPreference = 'Stop'
 $auth = @{ Authorization = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('streamhub:streamhub')) }
+
 $videoId = [guid]::NewGuid().ToString()
 $envelope = @{
     messageId     = [guid]::NewGuid().ToString()
@@ -25,6 +26,7 @@ function Count-Notifications {
     $r = Invoke-RestMethod -Method Post -Uri 'http://localhost:15672/api/exchanges/%2F/events/publish' -Headers $auth -Body $body -ContentType 'application/json'
     Write-Host "envio $_ -> routed=$($r.routed)"
 }
+
 Start-Sleep -Seconds 3
 Write-Host "Notificações geradas para o usuário $OwnerId com este vídeo: $(Count-Notifications) (esperado: 1)" -ForegroundColor Green
 Write-Host "Veja: docker compose logs notification | Select-String duplicate"

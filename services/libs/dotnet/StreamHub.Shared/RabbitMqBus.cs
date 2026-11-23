@@ -142,6 +142,7 @@ public sealed class RabbitMqBus(IOptions<BrokerOptions> options, ILogger<RabbitM
     private static long DeliveryCount(IReadOnlyBasicProperties props) =>
         props.Headers is not null && props.Headers.TryGetValue("x-delivery-count", out var v)
             ? v switch { long l => l, int i => i, _ => 0 }
+
             : 0;
 
     public async ValueTask DisposeAsync()

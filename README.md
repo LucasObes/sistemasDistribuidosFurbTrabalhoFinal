@@ -182,3 +182,28 @@ A composição de dependências, os adapters e os comandos de teste Go/C# estão
 [services/BACKEND.md](services/BACKEND.md). Os testes podem ser executados integralmente em Docker,
 sem instalar Go ou .NET na máquina. O script `scripts/test-backends.ps1` valida integrações e concorrência
 com asserções e espera pelos estados finais.
+# Ambiente AWS local completo
+
+O modo MiniStack com S3, RDS PostgreSQL, SNS/SQS, ECS e escala local do scanner está documentado
+em [infra/ministack/README.md](infra/ministack/README.md). Inicie com
+`pwsh scripts/start-ministack.ps1` e acesse http://localhost:18080.
+A stack padrão e o override S3 anterior continuam disponíveis.
+
+## Painel de carga e autoescala
+
+Execute `pwsh scripts/start-ministack.ps1 -LoadTest` e acesse http://localhost:18085 para
+acompanhar carga crescente, fila SQS, réplicas ECS, CPU e memória por serviço. O perfil de
+demonstração usa 2 s de latência no scanner e redução de escala após 30 s de fila vazia.
+Procedimento, limites, métricas e limpeza estão em [services/loadtest/README.md](services/loadtest/README.md).
+
+## Checklist técnico em PDF
+
+O inventário de URLs/URIs e portas, a implementação atual e as pendências dos requisitos do trabalho
+estão em [output/pdf/Checklist_StreamHub_URLs_e_Requisitos.pdf](output/pdf/Checklist_StreamHub_URLs_e_Requisitos.pdf).
+O documento é um retrato da revisão de 22/11/2026 e distingue implementação, testes executados e
+cenários ainda pendentes. O conteúdo e a geração ficam em `scripts/build-project-checklist.py`
+(requer ReportLab e fontes Arial do Windows); atualize as evidências antes de gerar uma nova versão.
+
+O espaçamento do código próprio pode ser conferido com `python scripts/check-spacing.py`.
+Use `python scripts/check-spacing.py --fix` para aplicar a convenção de linhas em branco, seguido
+dos verificadores de cada linguagem.

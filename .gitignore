@@ -68,3 +68,7 @@ services/web/runtime/
 services/web/src/public/assets/
 services/web/.phpunit.cache/
 
+# Ferramentas de revisão e renderização de documentos
+__pycache__/
+/tmp/pdfs/
+

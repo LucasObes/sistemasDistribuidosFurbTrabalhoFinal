@@ -4,6 +4,7 @@
 #   pwsh scripts/f4-poison.ps1
 $ErrorActionPreference = 'Stop'
 $auth = @{ Authorization = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('streamhub:streamhub')) }
+
 $api = 'http://localhost:15672/api'
 $dlqs = 'notification.events.dlq', 'quota.events.dlq'
 

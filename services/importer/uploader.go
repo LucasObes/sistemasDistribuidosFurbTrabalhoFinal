@@ -61,6 +61,7 @@ func (u *HTTPVideoUploader) Upload(ctx context.Context, req contracts.ImportRequ
 			}
 
 			h := textproto.MIMEHeader{}
+
 			h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="file"; filename=%q`, filepath.Base(file)))
 			h.Set("Content-Type", contentType)
 			part, err := mw.CreatePart(h)
@@ -107,6 +108,7 @@ func (u *HTTPVideoUploader) Upload(ctx context.Context, req contracts.ImportRequ
 		return res.ID, nil
 	case resp.StatusCode >= 400 && resp.StatusCode < 500:
 		return "", permanentError{fmt.Sprintf("video-service recusou (%d): %s", resp.StatusCode, res.Error)}
+
 	default:
 		return "", fmt.Errorf("video-service respondeu %d: %s", resp.StatusCode, res.Error)
 	}

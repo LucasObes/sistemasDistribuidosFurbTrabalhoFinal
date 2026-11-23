@@ -32,10 +32,13 @@ func NewFromEnv(getenv func(string) string) (Engine, error) {
 	switch driver := envOr(getenv, "SCANNER_DRIVER", "random"); driver {
 	case "random":
 		inner = &Random{InfectedRate: floatEnv(getenv, "SCANNER_INFECTED_RATE", 0.1)}
+
 	case "eicar":
 		inner = &Eicar{}
+
 	case "clamav":
 		inner = &ClamAV{Addr: envOr(getenv, "CLAMAV_ADDR", "clamav:3310")}
+
 	default:
 		return nil, fmt.Errorf("unknown SCANNER_DRIVER %q", driver)
 	}

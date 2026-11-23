@@ -50,6 +50,7 @@ func Connect(ctx context.Context, url, schema string) (*pgxpool.Pool, error) {
 		}
 
 		slog.Warn("database not ready, retrying in 2s", "err", err)
+
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
@@ -195,5 +196,6 @@ func relayBatch(ctx context.Context, db Database, bus messaging.Bus) (int, error
 
 		return nil
 	})
+
 	return published, err
 }

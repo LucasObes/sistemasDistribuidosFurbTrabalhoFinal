@@ -1,0 +1,621 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile:
+#1 transferring dockerfile: 1.06kB 0.3s done
+#1 DONE 0.8s
+
+#2 [internal] load metadata for docker.io/library/composer:2
+#2 DONE 0.3s
+
+#3 [internal] load metadata for docker.io/library/php:8.3-apache
+#3 DONE 2.2s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 146B 0.1s done
+#4 DONE 0.1s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [stage-0  1/10] FROM docker.io/library/php:8.3-apache@sha256:e520186957084dc0a5baaea83b2ef0c20b16e78c1de31b6fdb21dc1240cce42e
+#6 resolve docker.io/library/php:8.3-apache@sha256:e520186957084dc0a5baaea83b2ef0c20b16e78c1de31b6fdb21dc1240cce42e
+#6 resolve docker.io/library/php:8.3-apache@sha256:e520186957084dc0a5baaea83b2ef0c20b16e78c1de31b6fdb21dc1240cce42e 0.3s done
+#6 DONE 0.3s
+
+#7 FROM docker.io/library/composer:2@sha256:50ea4d33fdcde1adb0f045547295faa1548b33872e5f789dae5b02ce2fb5de93
+#7 resolve docker.io/library/composer:2@sha256:50ea4d33fdcde1adb0f045547295faa1548b33872e5f789dae5b02ce2fb5de93 0.3s done
+#7 DONE 0.4s
+
+#5 [internal] load build context
+#5 transferring context: 164.30kB 0.3s done
+#5 DONE 0.4s
+
+#8 [stage-0  3/10] COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+#8 CACHED
+
+#9 [stage-0  4/10] COPY web/apache.conf /etc/apache2/sites-available/000-default.conf
+#9 CACHED
+
+#10 [stage-0  5/10] COPY web/php.ini /usr/local/etc/php/conf.d/streamhub.ini
+#10 CACHED
+
+#11 [stage-0  6/10] WORKDIR /var/www/app
+#11 CACHED
+
+#12 [stage-0  7/10] COPY web/composer.json web/composer.lock ./
+#12 CACHED
+
+#13 [stage-0  2/10] RUN apt-get update  && apt-get install -y --no-install-recommends curl unzip libpq-dev libcurl4-openssl-dev libonig-dev  && docker-php-ext-install pdo_pgsql curl mbstring  && rm -rf /var/lib/apt/lists/*  && a2enmod rewrite
+#13 CACHED
+
+#14 [stage-0  8/10] RUN composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader --no-scripts
+#14 CACHED
+
+#15 [stage-0  9/10] COPY web/src ./src
+#15 DONE 0.7s
+
+#16 [stage-0 10/10] RUN mkdir -p runtime/sessions src/public/assets  && chown -R www-data:www-data runtime src/public/assets
+#16 DONE 3.5s
+
+#17 exporting to image
+#17 exporting layers
+#17 exporting layers 0.8s done
+#17 exporting manifest sha256:d15efc6bff1fd77e013f4ba550124a32b90ec0f8874735e55cb135db7603ca7f 0.1s done
+#17 exporting config sha256:9890d2318ea4695af772b7072459d82ce8b11f8512d19f21e40f4f4b46e50823
+#17 exporting config sha256:9890d2318ea4695af772b7072459d82ce8b11f8512d19f21e40f4f4b46e50823 0.1s done
+#17 exporting attestation manifest sha256:4d660c3497edd4dcd4c0fa45760606a713871f46e9f46d48aa76e7d4fe317d99
+#17 exporting attestation manifest sha256:4d660c3497edd4dcd4c0fa45760606a713871f46e9f46d48aa76e7d4fe317d99 0.1s done
+#17 exporting manifest list sha256:43ea80025f60874913667f58c99b0696cbc9fdf09dedd4f831c0b91779d1cdbb 0.0s done
+#17 naming to docker.io/streamhub-ministack/web:dev done
+#17 unpacking to docker.io/streamhub-ministack/web:dev
+#17 unpacking to docker.io/streamhub-ministack/web:dev 0.4s done
+#17 DONE 2.4s
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 523B 0.0s done
+#1 DONE 0.1s
+
+#2 [internal] load metadata for docker.io/library/alpine:3.22
+#2 ...
+
+#3 [internal] load metadata for docker.io/library/golang:1.26-alpine
+#3 DONE 1.5s
+
+#2 [internal] load metadata for docker.io/library/alpine:3.22
+#2 DONE 1.5s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 146B 0.1s done
+#4 DONE 0.2s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [build 1/6] FROM docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
+#6 resolve docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
+#6 resolve docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab 0.3s done
+#6 DONE 0.4s
+
+#7 [stage-1 1/2] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+#7 resolve docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f 0.3s done
+#7 DONE 0.3s
+
+#5 [internal] load build context
+#5 transferring context: 81.69kB 0.3s done
+#5 DONE 0.4s
+
+#8 [build 2/6] WORKDIR /src
+#8 CACHED
+
+#9 [build 3/6] COPY libs/go/ ./libs/go/
+#9 DONE 0.2s
+
+#10 [build 4/6] COPY video/ ./video/
+#10 DONE 0.2s
+
+#11 [build 5/6] WORKDIR /src/video
+#11 DONE 0.3s
+
+#12 [build 6/6] RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build     go mod download && CGO_ENABLED=0 go build -o /out/video .
+#12 DONE 18.8s
+
+#7 [stage-1 1/2] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+#7 CACHED
+
+#13 [stage-1 2/2] COPY --from=build /out/video /usr/local/bin/video
+#13 DONE 0.1s
+
+#14 exporting to image
+#14 exporting layers
+#14 exporting layers 3.3s done
+#14 exporting manifest sha256:761041a26d76086d87730cc0eb350e57671b13b4895a427c1cea74009b64d726 0.0s done
+#14 exporting config sha256:6347925e8294e9748ebfa4e9d5d824672b814c0816642241227e543abaf6913b 0.0s done
+#14 exporting attestation manifest sha256:e68e21b8b07712f6acecf7c1376aafcd8be9b0fc1f84840bba0f57a08414e115
+#14 exporting attestation manifest sha256:e68e21b8b07712f6acecf7c1376aafcd8be9b0fc1f84840bba0f57a08414e115 0.0s done
+#14 exporting manifest list sha256:eb3089e690f76d8623eadf5ee07508348f802d48bd221125e8bec1a446b8b04b 0.0s done
+#14 naming to docker.io/streamhub-ministack/video:dev done
+#14 unpacking to docker.io/streamhub-ministack/video:dev
+#14 unpacking to docker.io/streamhub-ministack/video:dev 0.4s done
+#14 DONE 3.9s
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 524B 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/golang:1.26-alpine
+#2 DONE 0.6s
+
+#3 [internal] load metadata for docker.io/library/alpine:3.22
+#3 DONE 0.6s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 146B 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [stage-1 1/2] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+#6 resolve docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f 0.1s done
+#6 DONE 0.1s
+
+#7 [build 1/6] FROM docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
+#7 resolve docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
+#7 resolve docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab 0.1s done
+#7 DONE 0.1s
+
+#5 [internal] load build context
+#5 transferring context: 19.04kB 0.0s done
+#5 DONE 0.1s
+
+#8 [build 2/6] WORKDIR /src
+#8 CACHED
+
+#9 [build 3/6] COPY libs/go/ ./libs/go/
+#9 CACHED
+
+#10 [build 4/6] COPY scanner/ ./scanner/
+#10 DONE 0.1s
+
+#11 [build 5/6] WORKDIR /src/scanner
+#11 DONE 0.2s
+
+#12 [build 6/6] RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build     go mod download && CGO_ENABLED=0 go build -o /out/scanner .
+#12 DONE 4.0s
+
+#6 [stage-1 1/2] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+#6 CACHED
+
+#13 [stage-1 2/2] COPY --from=build /out/scanner /usr/local/bin/scanner
+#13 DONE 0.1s
+
+#14 exporting to image
+#14 exporting layers
+#14 exporting layers 3.3s done
+#14 exporting manifest sha256:6ff80e22bec395bd17707b272f574f95b3c5552c9336139124eb587621571000 0.0s done
+#14 exporting config sha256:3a56bc80934318592151c2d927e9ccf454e21a7e4af0a17021f2d75b526a5531 0.0s done
+#14 exporting attestation manifest sha256:50d3332ed96c4031af44fcaeca43eea51378d11939c8e5c773b1b3b11e8632b4
+#14 exporting attestation manifest sha256:50d3332ed96c4031af44fcaeca43eea51378d11939c8e5c773b1b3b11e8632b4 0.1s done
+#14 exporting manifest list sha256:58894ad9bbdcd6dcf3a11a26f1aecc890af7b25c817d7a1294a43dd38e9b79dd 0.0s done
+#14 naming to docker.io/streamhub-ministack/scanner:dev
+#14 naming to docker.io/streamhub-ministack/scanner:dev done
+#14 unpacking to docker.io/streamhub-ministack/scanner:dev
+#14 unpacking to docker.io/streamhub-ministack/scanner:dev 0.7s done
+#14 DONE 4.5s
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 588B 0.1s done
+#1 DONE 0.2s
+
+#2 [internal] load metadata for mcr.microsoft.com/dotnet/aspnet:10.0
+#2 ...
+
+#3 [internal] load metadata for mcr.microsoft.com/dotnet/sdk:10.0
+#3 DONE 0.3s
+
+#2 [internal] load metadata for mcr.microsoft.com/dotnet/aspnet:10.0
+#2 DONE 0.9s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 146B 0.0s done
+#4 DONE 0.1s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [stage-1 1/4] FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:12b1135f5f8b3c0a214f2a680ff2033dff4f684f445d6c697d9524ceeb303586
+#6 resolve mcr.microsoft.com/dotnet/aspnet:10.0@sha256:12b1135f5f8b3c0a214f2a680ff2033dff4f684f445d6c697d9524ceeb303586 0.2s done
+#6 DONE 0.2s
+
+#7 [build 1/5] FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4
+#7 resolve mcr.microsoft.com/dotnet/sdk:10.0@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4
+#7 resolve mcr.microsoft.com/dotnet/sdk:10.0@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4 0.2s done
+#7 DONE 0.2s
+
+#5 [internal] load build context
+#5 transferring context: 37.13kB 0.1s done
+#5 DONE 0.2s
+
+#8 [build 2/5] WORKDIR /src
+#8 CACHED
+
+#9 [build 3/5] COPY libs/dotnet ./libs/dotnet
+#9 CACHED
+
+#10 [build 4/5] COPY quota ./quota
+#10 CACHED
+
+#11 [build 5/5] RUN dotnet publish quota/Quota.csproj -c Release -o /app
+#11 11.97   Determining projects to restore...
+#11 24.02   Restored /src/libs/dotnet/StreamHub.Shared/StreamHub.Shared.csproj (in 8.21 sec).
+#11 24.02   Restored /src/quota/Quota.csproj (in 8.21 sec).
+#11 46.59   StreamHub.Shared -> /src/libs/dotnet/StreamHub.Shared/bin/Release/net10.0/StreamHub.Shared.dll
+#11 52.61   Quota -> /src/quota/bin/Release/net10.0/Quota.dll
+#11 52.90   Quota -> /app/
+#11 DONE 53.5s
+
+#12 [stage-1 2/4] RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+#12 CACHED
+
+#13 [stage-1 3/4] WORKDIR /app
+#13 CACHED
+
+#14 [stage-1 4/4] COPY --from=build /app .
+#14 DONE 0.1s
+
+#15 exporting to image
+#15 exporting layers
+#15 exporting layers 1.0s done
+#15 exporting manifest sha256:665e5b81c4b4469263f56e322c3c06650b339dec4b65ae70a470e70e0d91e0ff 0.0s done
+#15 exporting config sha256:75dd08a7f3e8334519b136dbaf9106d0482277b6cc86184489397554e80d5fbf 0.0s done
+#15 exporting attestation manifest sha256:1e46236dce9d54a7216c1e81c4c023dadaa3678909b99dfbf845ada217209aea
+#15 exporting attestation manifest sha256:1e46236dce9d54a7216c1e81c4c023dadaa3678909b99dfbf845ada217209aea 0.1s done
+#15 exporting manifest list sha256:4ce507a48d5363f26cfde1847eb9121465a11b2e68eb60daff9b0686ceab8637 0.0s done
+#15 naming to docker.io/streamhub-ministack/quota:dev done
+#15 unpacking to docker.io/streamhub-ministack/quota:dev
+#15 unpacking to docker.io/streamhub-ministack/quota:dev 0.2s done
+#15 DONE 1.6s
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 623B 0.0s done
+#1 DONE 0.1s
+
+#2 [internal] load metadata for mcr.microsoft.com/dotnet/sdk:10.0
+#2 DONE 0.1s
+
+#3 [internal] load metadata for mcr.microsoft.com/dotnet/aspnet:10.0
+#3 DONE 0.5s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 146B 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [build 1/5] FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4
+#6 resolve mcr.microsoft.com/dotnet/sdk:10.0@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4 0.1s done
+#6 DONE 0.1s
+
+#7 [stage-1 1/4] FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:12b1135f5f8b3c0a214f2a680ff2033dff4f684f445d6c697d9524ceeb303586
+#7 resolve mcr.microsoft.com/dotnet/aspnet:10.0@sha256:12b1135f5f8b3c0a214f2a680ff2033dff4f684f445d6c697d9524ceeb303586
+#7 resolve mcr.microsoft.com/dotnet/aspnet:10.0@sha256:12b1135f5f8b3c0a214f2a680ff2033dff4f684f445d6c697d9524ceeb303586 0.2s done
+#7 DONE 0.2s
+
+#5 [internal] load build context
+#5 transferring context: 11.47kB 0.0s done
+#5 DONE 0.1s
+
+#8 [build 2/5] WORKDIR /src
+#8 CACHED
+
+#9 [build 3/5] COPY libs/dotnet ./libs/dotnet
+#9 CACHED
+
+#10 [build 4/5] COPY notification ./notification
+#10 DONE 0.1s
+
+#11 [build 5/5] RUN dotnet publish notification/Notification.csproj -c Release -o /app
+#11 5.226   Determining projects to restore...
+#11 15.48   Restored /src/libs/dotnet/StreamHub.Shared/StreamHub.Shared.csproj (in 7 sec).
+#11 15.48   Restored /src/notification/Notification.csproj (in 7.01 sec).
+#11 37.10   StreamHub.Shared -> /src/libs/dotnet/StreamHub.Shared/bin/Release/net10.0/StreamHub.Shared.dll
+#11 50.11   Notification -> /src/notification/bin/Release/net10.0/Notification.dll
+#11 50.53   Notification -> /app/
+#11 DONE 51.4s
+
+#12 [stage-1 2/4] RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+#12 CACHED
+
+#13 [stage-1 3/4] WORKDIR /app
+#13 CACHED
+
+#14 [stage-1 4/4] COPY --from=build /app .
+#14 DONE 0.7s
+
+#15 exporting to image
+#15 exporting layers
+#15 exporting layers 1.5s done
+#15 exporting manifest sha256:d083b518d0d1d0f9c511d8b5dd3f513616944ac46d2373b8f7acf6e1ddd914db 0.1s done
+#15 exporting config sha256:58709695df965c6025fcaeb3ce8475aa6a7cd54b4fdbcef1c335aa2dc7f96bb7 0.1s done
+#15 exporting attestation manifest sha256:7f0459ad6a9fb61db0f7279f608e4db913e2e58418493b3e280835d22fe6a313 0.1s done
+#15 exporting manifest list sha256:5ef9a6671119af9f24f44be51e6bac8b3329ec16cb48631a51ecac9965f29d9d
+#15 exporting manifest list sha256:5ef9a6671119af9f24f44be51e6bac8b3329ec16cb48631a51ecac9965f29d9d 0.1s done
+#15 naming to docker.io/streamhub-ministack/notification:dev 0.0s done
+#15 unpacking to docker.io/streamhub-ministack/notification:dev
+#15 unpacking to docker.io/streamhub-ministack/notification:dev 0.4s done
+#15 DONE 2.6s
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 1.05kB 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/golang:1.26-alpine
+#2 DONE 1.5s
+
+#3 [internal] load metadata for docker.io/denoland/deno:bin
+#3 DONE 1.6s
+
+#4 [internal] load metadata for docker.io/library/debian:trixie-slim
+#4 DONE 1.5s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 146B 0.1s done
+#5 DONE 0.1s
+
+#6 [internal] load build context
+#6 DONE 0.0s
+
+#7 FROM docker.io/denoland/deno:bin@sha256:b507583d3c68ba69f3ed2ce5969ae5b8b70f43421c781279c7aea06435263543
+#7 resolve docker.io/denoland/deno:bin@sha256:b507583d3c68ba69f3ed2ce5969ae5b8b70f43421c781279c7aea06435263543
+#7 resolve docker.io/denoland/deno:bin@sha256:b507583d3c68ba69f3ed2ce5969ae5b8b70f43421c781279c7aea06435263543 0.4s done
+#7 DONE 0.5s
+
+#8 [build 1/6] FROM docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
+#8 resolve docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab 0.5s done
+#8 DONE 0.6s
+
+#9 [stage-1 1/4] FROM docker.io/library/debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+#9 resolve docker.io/library/debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+#9 resolve docker.io/library/debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 0.7s done
+#9 DONE 0.8s
+
+#6 [internal] load build context
+#6 transferring context: 77.89kB 0.2s done
+#6 DONE 0.3s
+
+#10 [build 2/6] WORKDIR /src
+#10 CACHED
+
+#11 [build 3/6] COPY libs/go/ ./libs/go/
+#11 CACHED
+
+#12 [build 4/6] COPY importer/ ./importer/
+#12 DONE 0.2s
+
+#13 [build 5/6] WORKDIR /src/importer
+#13 DONE 0.2s
+
+#14 [build 6/6] RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build     go mod download && CGO_ENABLED=0 go build -o /out/importer .
+#14 DONE 7.4s
+
+#15 [stage-1 2/4] RUN apt-get update  && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl  && rm -rf /var/lib/apt/lists/*  && curl -fsSL -o /usr/local/bin/yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux  && chmod +x /usr/local/bin/yt-dlp
+#15 CACHED
+
+#16 [stage-1 3/4] COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+#16 CACHED
+
+#17 [stage-1 4/4] COPY --from=build /out/importer /usr/local/bin/importer
+#17 DONE 0.1s
+
+#18 exporting to image
+#18 exporting layers
+#18 exporting layers 2.9s done
+#18 exporting manifest sha256:19d6cce89c514b462b3d3b2aa4cf048a1b8618d492ee178eecd6377bd486cd6b 0.0s done
+#18 exporting config sha256:d06442c2f4b0d20e0f9bba1a2e3cbdb1004ba5c4854f9550a51eef562e92e685 0.0s done
+#18 exporting attestation manifest sha256:536033998c9fb6b6d7a86a0316722c338b81c24c99fac6c14e4e5acc560a39d4
+#18 exporting attestation manifest sha256:536033998c9fb6b6d7a86a0316722c338b81c24c99fac6c14e4e5acc560a39d4 0.1s done
+#18 exporting manifest list sha256:8260bac5b48a9dee49d6b12db7ebf635374a8702c564f5b946d3e2cd9e5338c3 0.1s done
+#18 naming to docker.io/streamhub-ministack/importer:dev
+#18 naming to docker.io/streamhub-ministack/importer:dev done
+#18 unpacking to docker.io/streamhub-ministack/importer:dev
+#18 unpacking to docker.io/streamhub-ministack/importer:dev 0.6s done
+#18 DONE 3.9s
+ Container streamhub-ministack-ministack-1 Running 
+ Container streamhub-ministack-ministack-1 Running 
+ Image streamhub-ministack-provision Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 665B 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 179B 0.0s done
+#2 DONE 0.1s
+
+#3 [internal] load metadata for docker.io/library/python:3.13-slim
+#3 DONE 1.3s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 11.36kB 0.0s done
+#5 DONE 0.0s
+
+#6 [1/4] FROM docker.io/library/python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+#6 resolve docker.io/library/python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 0.1s done
+#6 DONE 0.1s
+
+#7 [2/4] WORKDIR /infra
+#7 CACHED
+
+#8 [3/4] RUN pip install --no-cache-dir boto3==1.42.49 "psycopg[binary]==3.2.13"
+#8 CACHED
+
+#9 [4/4] COPY provision.py scaler.py ./
+#9 DONE 0.1s
+
+#10 exporting to image
+#10 exporting layers
+#10 exporting layers 0.3s done
+#10 exporting manifest sha256:705f53de12a6263ffb0229d5f3afcad7808133aafa79b02029301be89b3a37a8 0.0s done
+#10 exporting config sha256:9be195775dbdf467998391ae6a3ea0954000ae0a317b7cb27fc6a1c11aefa622 0.0s done
+#10 exporting attestation manifest sha256:763bdb7115027fddfcb9af5539b666992ffbb6b8313a8a4c08fe2e66f4c76e2b
+#10 exporting attestation manifest sha256:763bdb7115027fddfcb9af5539b666992ffbb6b8313a8a4c08fe2e66f4c76e2b 0.1s done
+#10 exporting manifest list sha256:58cbdb3c6fdf2b061e0256818050299a28ebfba5bf7d710c4edf72d557123558 0.0s done
+#10 naming to docker.io/library/streamhub-ministack-provision:latest
+#10 naming to docker.io/library/streamhub-ministack-provision:latest done
+#10 unpacking to docker.io/library/streamhub-ministack-provision:latest 0.1s done
+#10 DONE 0.8s
+
+#11 resolving provenance for metadata file
+#11 DONE 0.1s
+ Image streamhub-ministack-provision Built 
+ Container streamhub-ministack-ministack-1 Waiting 
+ Container streamhub-ministack-ministack-1 Healthy 
+ Container streamhub-ministack-provision-run-0ad5ab40eebf Creating 
+ Container streamhub-ministack-provision-run-0ad5ab40eebf Created 
+Provisioning S3, SNS and SQS
+Provisioning RDS PostgreSQL
+Provisioning ECS service: video
+Provisioning ECS service: quota
+Provisioning ECS service: notification
+Provisioning ECS service: importer
+Provisioning ECS service: scanner
+Provisioning ECS service: web
+MiniStack ready: http://localhost:18080
+ Image streamhub-ministack-autoscaler Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 669B 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 179B 0.0s done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.13-slim
+#3 DONE 0.8s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 63B 0.0s done
+#5 DONE 0.0s
+
+#6 [1/4] FROM docker.io/library/python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+#6 resolve docker.io/library/python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+#6 resolve docker.io/library/python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 0.1s done
+#6 DONE 0.1s
+
+#7 [2/4] WORKDIR /infra
+#7 CACHED
+
+#8 [3/4] RUN pip install --no-cache-dir boto3==1.42.49 "psycopg[binary]==3.2.13"
+#8 CACHED
+
+#9 [4/4] COPY provision.py scaler.py ./
+#9 CACHED
+
+#10 exporting to image
+#10 exporting layers 0.0s done
+#10 exporting manifest sha256:8399fbea662becc28f3f0ad9478df36e85a6287db331ca714e8fb7abc9405f25 0.0s done
+#10 exporting config sha256:ecebd7f2d865bcc8121e72bab979865253bc8c15d8bc0a8b61899266abab5cba
+#10 exporting config sha256:ecebd7f2d865bcc8121e72bab979865253bc8c15d8bc0a8b61899266abab5cba 0.0s done
+#10 exporting attestation manifest sha256:14525f3bab0a3d844121f90c0065b354d273cc2ad35fa3c8630d6248b5053bed 0.1s done
+#10 exporting manifest list sha256:0cfabb73636776f60838f18ec0f4bc1faffd7902918468de032677efa21ac8aa
+#10 exporting manifest list sha256:0cfabb73636776f60838f18ec0f4bc1faffd7902918468de032677efa21ac8aa 0.0s done
+#10 naming to docker.io/library/streamhub-ministack-autoscaler:latest done
+#10 unpacking to docker.io/library/streamhub-ministack-autoscaler:latest 0.0s done
+#10 DONE 0.4s
+
+#11 resolving provenance for metadata file
+#11 DONE 0.1s
+ Image streamhub-ministack-autoscaler Built 
+ Container streamhub-ministack-autoscaler-1 Recreate 
+ Container streamhub-ministack-autoscaler-1 Recreated 
+ Container streamhub-ministack-autoscaler-1 Starting 
+ Container streamhub-ministack-autoscaler-1 Started 
+ Image streamhub-ministack-loadtest Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 655B 0.1s done
+#1 DONE 0.1s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 444B 0.0s done
+#2 DONE 0.1s
+
+#3 [internal] load metadata for docker.io/library/alpine:3.22
+#3 ...
+
+#4 [internal] load metadata for docker.io/library/golang:1.26-alpine
+#4 DONE 1.3s
+
+#3 [internal] load metadata for docker.io/library/alpine:3.22
+#3 DONE 1.3s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 146B 0.0s done
+#5 DONE 0.1s
+
+#6 [internal] load build context
+#6 DONE 0.0s
+
+#7 [build 1/4] FROM docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
+#7 resolve docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
+#7 resolve docker.io/library/golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab 0.3s done
+#7 DONE 0.3s
+
+#8 [build 2/4] WORKDIR /src
+#8 CACHED
+
+#9 [stage-1 1/2] FROM docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+#9 resolve docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f 0.3s done
+#9 CACHED
+
+#6 [internal] load build context
+#6 transferring context: 63.59kB 0.1s done
+#6 DONE 0.2s
+
+#10 [build 3/4] COPY loadtest/ ./
+#10 DONE 0.1s
+
+#11 [build 4/4] RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build     CGO_ENABLED=0 go build -o /out/loadtest .
+#11 DONE 18.1s
+
+#12 [stage-1 2/2] COPY --from=build /out/loadtest /usr/local/bin/loadtest
+#12 DONE 0.1s
+
+#13 exporting to image
+#13 exporting layers
+#13 exporting layers 2.5s done
+#13 exporting manifest sha256:ef5ad13ebb50f40de3571b11bbbd0e0ec5cca4ad66b2f9a7b49a9be7b3797609
+#13 exporting manifest sha256:ef5ad13ebb50f40de3571b11bbbd0e0ec5cca4ad66b2f9a7b49a9be7b3797609 0.0s done
+#13 exporting config sha256:67ad782548f787210d11afca8ca00c27f75f8ccdc502a10e455d64fad0c13eb4 0.0s done
+#13 exporting attestation manifest sha256:53b0b040955330af2b1d2e1fa4db378f4f67d98b77947b8ba438239076a05880
+#13 exporting attestation manifest sha256:53b0b040955330af2b1d2e1fa4db378f4f67d98b77947b8ba438239076a05880 0.0s done
+#13 exporting manifest list sha256:e9437211a6a1dbd4045dadbf69fbb5f5ac4159ebcf081054f4edf21738bdda9b 0.0s done
+#13 naming to docker.io/library/streamhub-ministack-loadtest:latest done
+#13 unpacking to docker.io/library/streamhub-ministack-loadtest:latest
+#13 unpacking to docker.io/library/streamhub-ministack-loadtest:latest 0.4s done
+#13 DONE 3.3s
+
+#14 resolving provenance for metadata file
+#14 DONE 0.1s
+ Image streamhub-ministack-loadtest Built 
+ Container streamhub-ministack-loadtest-1 Creating 
+ Container streamhub-ministack-loadtest-1 Created 
+ Container streamhub-ministack-loadtest-1 Starting 
+ Container streamhub-ministack-loadtest-1 Started 
+Painel de carga: http://localhost:18085

@@ -77,6 +77,7 @@ func main() {
 
 	addr := ":" + envOr("PORT", "8084")
 	srv := &http.Server{Addr: addr, Handler: mux}
+
 	slog.Info("importer listening", "addr", addr, "workers", workers, "timeout", w.timeout)
 
 	if err := httpserver.Run(ctx, srv); err != nil && err != http.ErrServerClosed {

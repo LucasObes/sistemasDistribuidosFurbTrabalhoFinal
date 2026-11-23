@@ -23,13 +23,43 @@ public static class ServiceSetup
         builder.Services.AddOptions<BrokerOptions>().Configure(options =>
         {
             options.Driver = Env.Get("BROKER_DRIVER", "rabbitmq");
-            options.Url = Env.Required("RABBITMQ_URL");
+            options.Url = Env.Get("RABBITMQ_URL", "");
             options.Exchange = Env.Get("RABBITMQ_EXCHANGE", "events");
-        }).Validate(options => options.Driver == "rabbitmq" && Uri.TryCreate(options.Url, UriKind.Absolute, out _),
+        }).Validate(options => options.Driver == "sqs" || (options.Driver == "rabbitmq" && Uri.TryCreate(options.Url, UriKind.Absolute, out _)),
             "Invalid broker configuration").ValidateOnStart();
-        builder.Services.AddSingleton<IMessageBus>(provider => new RabbitMqBus(
-            provider.GetRequiredService<IOptions<BrokerOptions>>(),
-            provider.GetRequiredService<ILogger<RabbitMqBus>>()));
+
+        if (Env.Get("BROKER_DRIVER", "rabbitmq") == "sqs")
+        {
+            var endpoint = Env.Get("AWS_ENDPOINT_URL", "");
+            var region = Env.Get("AWS_REGION", "us-east-1");
+            var sqsConfig = new Amazon.SQS.AmazonSQSConfig();
+            var snsConfig = new Amazon.SimpleNotificationService.AmazonSimpleNotificationServiceConfig();
+
+            if (string.IsNullOrEmpty(endpoint))
+            {
+                sqsConfig.RegionEndpoint = Amazon.RegionEndpoint.GetBySystemName(region);
+                snsConfig.RegionEndpoint = Amazon.RegionEndpoint.GetBySystemName(region);
+            }
+            else
+            {
+                sqsConfig.ServiceURL = endpoint;
+                sqsConfig.AuthenticationRegion = region;
+                snsConfig.ServiceURL = endpoint;
+                snsConfig.AuthenticationRegion = region;
+            }
+
+            builder.Services.AddSingleton<Amazon.SQS.IAmazonSQS>(_ => new Amazon.SQS.AmazonSQSClient(sqsConfig));
+            builder.Services.AddSingleton<Amazon.SimpleNotificationService.IAmazonSimpleNotificationService>(
+                _ => new Amazon.SimpleNotificationService.AmazonSimpleNotificationServiceClient(snsConfig));
+            builder.Services.AddSingleton<IMessageBus, SqsBus>();
+        }
+        else
+        {
+            builder.Services.AddSingleton<IMessageBus>(provider => new RabbitMqBus(
+                provider.GetRequiredService<IOptions<BrokerOptions>>(),
+                provider.GetRequiredService<ILogger<RabbitMqBus>>()));
+        }
+
         builder.Services.AddSingleton<IHostedService>(provider => new SchemaInitializer(
             provider.GetRequiredService<NpgsqlDataSource>(), schema,
             provider.GetRequiredService<ILogger<SchemaInitializer>>()));

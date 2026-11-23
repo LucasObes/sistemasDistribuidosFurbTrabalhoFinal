@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>StreamHub · Laboratório de carga</title>
+    <link rel="stylesheet" href="app.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <header><a class="brand" href="/">STREAMHUB <span>LAB</span></a><div><span id="connection" role="status">Conectando…</span><a class="export" href="/api/export">Exportar JSON ↗</a></div></header>
+    <main>
+        <section class="intro"><p class="eyebrow">CARGA &amp; OBSERVABILIDADE</p><h1>Veja a escala acontecer.</h1><p>Envie uploads em etapas crescentes e acompanhe a fila, as tarefas ECS e os recursos de cada serviço.</p></section>
+        <div id="error" class="error" role="alert" hidden></div>
+        <section class="panel configuration">
+            <div class="section-title"><h2>Perfil de carga</h2><span id="phase" class="badge">Em espera</span></div>
+            <form id="profile">
+                <label>Início (req/s)<input name="startRate" type="number" min="1" max="20" value="1" required></label>
+                <label>Máximo (req/s)<input name="maxRate" type="number" min="1" max="20" value="6" required></label>
+                <label>Incremento<input name="step" type="number" min="1" max="20" value="1" required></label>
+                <label>Etapa (segundos)<input name="stageSeconds" type="number" min="5" max="120" value="20" required></label>
+                <label>Limite simultâneo<input name="concurrency" type="number" min="1" max="64" value="16" required></label>
+                <button id="start" type="submit">Iniciar teste ↗</button>
+                <button id="stop" class="secondary" type="button" disabled>Parar envios</button>
+            </form>
+            <p id="estimate" class="muted"></p>
+            <p class="note">Alvo fixo: <code>POST /videos</code> na tarefa ECS de vídeo. Arquivos sintéticos de 2 KB e um usuário de teste por upload. Após o scan, os vídeos do ensaio são reprovados automaticamente para remover os arquivos e liberar a cota. Metadados e notificações de teste permanecem.</p>
+        </section>
+        <section class="cards" aria-label="Resumo do teste">
+            <article><span>Uploads enviados</span><strong id="sent">0</strong><small id="skipped">0 não enviados por limite</small></article>
+            <article><span>Aceitos · HTTP 202</span><strong id="accepted">0</strong><small>aceitação assíncrona</small></article>
+            <article><span>Scan + limpeza</span><strong id="processed">0</strong><small id="pending">0 aguardando resultado</small></article>
+            <article><span>Falhas</span><strong id="failures">0</strong><small id="failure-detail">HTTP 0 · processamento 0</small></article>
+            <article><span>Scanner · tarefas</span><strong id="tasks">—</strong><small id="desired">desejadas —</small></article>
+            <article><span>Fila · esperando</span><strong id="queue">—</strong><small id="inflight">em processamento —</small></article>
+        </section>
+        <section class="charts">
+            <article class="panel"><div class="section-title"><h2>Ritmo das requisições</h2><span id="http-latency">p95 —</span></div><div class="legend"><span class="teal">Planejadas/s</span><span class="blue">Enviadas/s</span><span class="amber">Aceitas/s</span></div><canvas id="rates-chart" aria-label="Requisições por segundo" role="img"></canvas></article>
+            <article class="panel"><div class="section-title"><h2>Fila do scanner</h2><span id="dlq">DLQ —</span></div><div class="legend"><span class="teal">Esperando</span><span class="amber">Em processamento</span></div><canvas id="queue-chart" aria-label="Mensagens na fila" role="img"></canvas></article>
+            <article class="panel"><div class="section-title"><h2>Escalonamento ECS</h2><span>tarefas</span></div><div class="legend"><span class="teal">Executando</span><span class="blue">Desejadas</span></div><canvas id="tasks-chart" aria-label="Tarefas do scanner em execução e desejadas" role="img"></canvas></article>
+            <article class="panel"><div class="section-title"><h2>Recursos por serviço</h2><select id="resource" aria-label="Recurso do gráfico"><option value="cpu">CPU (%)</option><option value="memory">Memória (MiB)</option></select></div><div id="resource-legend" class="legend"></div><canvas id="resources-chart" aria-label="Consumo por serviço" role="img"></canvas></article>
+        </section>
+        <section class="panel"><div class="section-title"><h2>Serviços e tarefas</h2><span id="updated">Aguardando primeira amostra</span></div><div class="table-wrap"><table><thead><tr><th>Serviço</th><th>ECS executando / desejadas</th><th>CPU agregada</th><th>Memória agregada</th><th>Estado</th></tr></thead><tbody id="services"></tbody></table></div><p class="note">CPU: 100% equivale a um núcleo, podendo ultrapassar 100%. Memória desconta cache inativo quando informado pelo Docker. Web e importer podem permanecer ociosos neste cenário. A latência simulada do scanner aumenta a fila, mas não equivale ao custo de um antivírus real.</p></section>
+        <section class="bottom">
+            <article class="panel"><div class="section-title"><h2>Eventos de escala</h2><span id="pipeline-latency">Fluxo p95 —</span></div><ul id="events" class="events"><li>Aguardando alterações no ECS.</li></ul><p class="note">O p95 do fluxo mede o tempo até detectar revisão e concluir a limpeza, com consulta a cada 4 s. Cota e notificação terminam de forma assíncrona.</p></article>
+            <article class="panel"><h2>Contêineres da rede de teste</h2><div class="table-wrap"><table><thead><tr><th>Contêiner</th><th>CPU</th><th>Memória</th><th>Rede RX / TX</th></tr></thead><tbody id="containers"></tbody></table></div></article>
+        </section>
+        <footer>MiniStack local · Controlador próprio de autoescala · Amostras a cada ~4 s · O gerador e a infraestrutura compartilham o Docker Desktop.</footer>
+    </main>
+</body>
+</html>

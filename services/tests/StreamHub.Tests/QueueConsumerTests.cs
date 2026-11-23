@@ -20,13 +20,16 @@ public sealed class QueueConsumerTests
 
             return handler;
         });
+
         await using var provider = services.BuildServiceProvider(new ServiceProviderOptions
         {
             ValidateScopes = true,
             ValidateOnBuild = true,
         });
+
         using var consumer = new QueueConsumer(bus, provider.GetRequiredService<IServiceScopeFactory>(),
             Options.Create(new QueueOptions { Name = "test" }));
+
         await consumer.StartAsync(CancellationToken.None);
         var dispatch = await bus.Subscribed.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var envelope = Envelope.Create("test", "correlation", new { });
@@ -43,6 +46,7 @@ public sealed class QueueConsumerTests
     private sealed class HandlerProbe : IMessageHandler, IDisposable
     {
         public bool Disposed { get; private set; }
+
         public Task HandleAsync(Envelope envelope, CancellationToken ct) => Task.CompletedTask;
         public void Dispose() => Disposed = true;
     }

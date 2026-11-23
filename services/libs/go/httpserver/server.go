@@ -14,6 +14,7 @@ func Run(ctx context.Context, server *http.Server) error {
 	}
 
 	done := make(chan struct{})
+
 	stopped := make(chan error, 1)
 	go func() {
 		select {

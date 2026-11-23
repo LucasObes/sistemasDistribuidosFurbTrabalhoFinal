@@ -55,6 +55,7 @@ func main() {
 
 	options := SagaOptions{StagingBucket: envOr("STAGING_BUCKET", "staging"),
 		PublicBucket: envOr("PUBLIC_BUCKET", "videos"), ScanTimeout: time.Duration(timeoutSec) * time.Second}
+
 	saga := NewSaga(db, store, options, slog.Default())
 
 	go postgres.RunOutboxRelay(ctx, db, bus)
@@ -82,6 +83,7 @@ func main() {
 
 	addr := ":" + envOr("PORT", "8081")
 	srv := &http.Server{Addr: addr, Handler: mux}
+
 	slog.Info("video-service listening", "addr", addr, "scanTimeout", saga.scanTimeout)
 
 	if err := httpserver.Run(ctx, srv); err != nil && err != http.ErrServerClosed {

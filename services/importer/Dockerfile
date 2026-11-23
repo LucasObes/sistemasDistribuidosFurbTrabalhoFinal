@@ -3,7 +3,8 @@ WORKDIR /src
 COPY libs/go/ ./libs/go/
 COPY importer/ ./importer/
 WORKDIR /src/importer
-RUN go mod download && CGO_ENABLED=0 go build -o /out/importer .
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go mod download && CGO_ENABLED=0 go build -o /out/importer .
 
 # Runtime em Debian: yt-dlp (binário standalone) + ffmpeg para juntar vídeo e áudio
 # + deno, o runtime JS que o yt-dlp exige para extrair todos os formatos do YouTube.

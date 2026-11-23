@@ -67,6 +67,7 @@ func (d *YTDLPDownloader) Download(ctx context.Context, importID, url, dir strin
 				progress(pct)
 				lastUpdate = time.Now()
 			}
+
 		case strings.HasPrefix(line, "TITLE "):
 			title = strings.TrimPrefix(line, "TITLE ")
 		case strings.HasPrefix(line, "FILE "):

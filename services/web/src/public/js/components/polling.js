@@ -28,6 +28,7 @@
             }
 
             request = $.ajax({url: options.url, dataType: 'json', timeout: 15000});
+
             request.done(options.onSuccess);
             request.fail(function (xhr, status) {
                 if (status !== 'abort') {

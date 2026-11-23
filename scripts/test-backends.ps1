@@ -46,14 +46,17 @@ try {
     $upload = Invoke-WebRequest -Method Post "$VideoUrl/videos" -Headers $taskHeaders -Form @{
         title = 'Integration video'; file = Get-Item -LiteralPath $taskFile
     }
+
     Assert-Equal $upload.StatusCode 202 'Upload assíncrono'
     $videoId = ($upload.Content | ConvertFrom-Json).id
     $duplicate = Invoke-RestMethod -Method Post "$VideoUrl/videos" -Headers $taskHeaders -Form @{
         title = 'Duplicate'; file = Get-Item -LiteralPath $taskFile
     }
+
     Assert-Equal $duplicate.id $videoId 'Idempotência do upload'
 
     Wait-For { (Invoke-RestMethod "$VideoUrl/videos/$videoId").video.status -eq 'IN_REVIEW' } 'análise de vírus'
+
     $review = @{ approved = $true; reviewer = 'integration'; reason = '' } | ConvertTo-Json
     Invoke-RestMethod -Method Post "$VideoUrl/videos/$videoId/review" -ContentType 'application/json' -Body $review | Out-Null
     $published = Invoke-RestMethod "$VideoUrl/videos/$videoId"
@@ -64,7 +67,9 @@ try {
     }
 
     Wait-For { @((Invoke-RestMethod "$NotificationUrl/notifications?userId=$taskFollowerId")).Count -eq 1 } 'notificação do seguidor'
+
     Wait-For { (Invoke-RestMethod "$QuotaUrl/quotas/$taskUserId").used -eq 1 } 'confirmação de cota'
+
     Write-Host 'PASS: upload, idempotência, scan, revisão, publicação, cota e seguidor.'
 
     $raceUserId = $taskUserId + 1000000000
@@ -78,11 +83,13 @@ try {
             throw 'Falha de transporte no upload concorrente'
         }
     }
+
     Assert-Equal @($codes | Where-Object { $_ -eq 202 }).Count 100 'Entradas assíncronas'
     Wait-For {
         $videos = @((Invoke-RestMethod "$VideoUrl/videos?ownerId=$raceUserId"))
         $videos.Count -eq 100 -and @($videos | Where-Object { $_.status -in 'PENDING_QUOTA', 'SCANNING' }).Count -eq 0
     } 'estabilização das 100 requisições'
+
     $videos = @((Invoke-RestMethod "$VideoUrl/videos?ownerId=$raceUserId"))
     Assert-Equal @($videos | Where-Object status -eq 'IN_REVIEW').Count 10 'Reservas aceitas'
     Assert-Equal @($videos | Where-Object status -eq 'REJECTED_QUOTA').Count 90 'Reservas recusadas'
@@ -94,9 +101,11 @@ try {
     }
 
     Wait-For { (Invoke-RestMethod "$QuotaUrl/quotas/$raceUserId").used -eq 0 } 'liberação das reservas'
+
     Write-Host 'PASS: F5 (100 requisições, 10 reservas, 90 rejeições) e compensação.'
 
     $auth = @{ Authorization = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('streamhub:streamhub')) }
+
     $messageId = [guid]::NewGuid().ToString()
     $duplicateUser = $raceUserId + 1000000000
     $event = @{
@@ -111,6 +120,7 @@ try {
     }
 
     Wait-For { @((Invoke-RestMethod "$NotificationUrl/notifications?userId=$duplicateUser")).Count -eq 1 } 'notificação idempotente'
+
     Start-Sleep -Seconds 2
     Assert-Equal @((Invoke-RestMethod "$NotificationUrl/notifications?userId=$duplicateUser")).Count 1 'F3'
     Write-Host 'PASS: F3 (cinco entregas, uma notificação).'

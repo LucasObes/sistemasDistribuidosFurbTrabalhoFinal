@@ -23,6 +23,13 @@ As interfaces são declaradas conforme a necessidade dos consumidores. Não há 
 as dependências são passadas explicitamente pelos construtores. `gofmt` define a formatação.
 Storage, engines e mensageria continuam atrás das interfaces existentes.
 
+O adaptador SNS/SQS é selecionado com `BROKER_DRIVER=sqs`, `AWS_REGION`, `AWS_ENDPOINT_URL`
+(opcional na AWS real) e `SNS_TOPIC_PREFIX` (ARN até `streamhub-`, incluindo o hífen).
+Os clientes AWS ficam nos adapters; o outbox conserva o envelope e o messageId em republicações.
+Cada consumidor lê uma mensagem por vez, renova a invisibilidade durante o trabalho e só a exclui
+após o handler confirmar sua transação. Falhas permanecem para reentrega e DLQ. Filas lógicas
+com pontos são convertidas para nomes SQS com hífens. O modo RabbitMQ continua sendo o padrão.
+
 ## C# / .NET
 
 - `Program.cs`: somente configuração, registros de DI, montagem dos endpoints e execução do host.

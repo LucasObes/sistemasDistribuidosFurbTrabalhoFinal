@@ -55,6 +55,7 @@ func NewFromEnv(ctx context.Context, getenv func(string) string) (Storage, error
 			Region:         envOr(getenv, "AWS_REGION", "us-east-1"),
 			PathStyle:      getenv("S3_FORCE_PATH_STYLE") == "true",
 		})
+
 	default:
 		return nil, fmt.Errorf("unknown STORAGE_DRIVER %q", driver)
 	}

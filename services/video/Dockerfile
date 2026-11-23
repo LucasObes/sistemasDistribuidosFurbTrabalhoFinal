@@ -3,7 +3,8 @@ WORKDIR /src
 COPY libs/go/ ./libs/go/
 COPY video/ ./video/
 WORKDIR /src/video
-RUN go mod download && CGO_ENABLED=0 go build -o /out/video .
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go mod download && CGO_ENABLED=0 go build -o /out/video .
 
 FROM alpine:3.22
 COPY --from=build /out/video /usr/local/bin/video

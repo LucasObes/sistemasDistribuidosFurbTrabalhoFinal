@@ -28,13 +28,19 @@ Remove-Item $file
 # Limpeza: os arquivos de teste não são vídeos de verdade, então reprova os que chegaram à revisão
 # (a compensação apaga o staging e devolve a cota), sem poluir a fila de revisão.
 $body = @{ approved = $false; reason = 'teste F5 (arquivo inválido)'; reviewer = 'f5-script' } | ConvertTo-Json
+
 for ($i = 0; $i -lt 30; $i++) {
     $mine = @((Invoke-RestMethod "http://localhost:8081/videos?ownerId=$userId"))
+
     if (-not ($mine | Where-Object status -in 'PENDING_QUOTA', 'SCANNING')) { break }
+
     Start-Sleep -Seconds 2
 }
+
 $pending = @($mine | Where-Object status -eq 'IN_REVIEW')
+
 foreach ($v in $pending) {
     Invoke-RestMethod -Method Post -ContentType 'application/json; charset=utf-8' -Body $body "http://localhost:8081/videos/$($v.id)/review" | Out-Null
 }
+
 Write-Host "Limpeza: $($pending.Count) vídeos de teste reprovados."

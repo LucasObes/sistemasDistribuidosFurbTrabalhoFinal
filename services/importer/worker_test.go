@@ -28,6 +28,7 @@ func (r *repositoryProbe) StartAttempt(context.Context, string) (int, error) {
 }
 
 func (r *repositoryProbe) Uploading(context.Context, string, string) error { return nil }
+
 func (r *repositoryProbe) Complete(_ context.Context, _, video string) error {
 	r.completed = video
 	return nil
@@ -69,9 +70,12 @@ func TestWorkerRetriesAndTerminalStates(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			repo := &repositoryProbe{attempts: test.attempts, startError: test.startErr}
+
 			downloader := &downloadProbe{err: test.downloadErr}
+
 			worker := NewWorker(repo, downloader, uploadProbe{}, time.Minute, slog.New(slog.NewTextHandler(io.Discard, nil)))
 			envelope, _ := messaging.NewEnvelope(contracts.TypeImportRequested, "id", contracts.ImportRequested{ImportID: "id", URL: "https://youtu.be/test", OwnerID: 1, OwnerName: "user"})
+
 			err := worker.Handle(context.Background(), envelope)
 
 			if (err != nil) != test.retry || (repo.failed != "") != test.failed || (repo.completed != "") != test.complete || downloader.called != test.called {
@@ -100,6 +104,7 @@ func TestHTTPUploaderPreservesIdempotencyAndIdentity(t *testing.T) {
 		w.WriteHeader(http.StatusAccepted)
 		_, _ = w.Write([]byte(`{"id":"video-id"}`))
 	}))
+
 	defer server.Close()
 	path := filepath.Join(t.TempDir(), "test.mp4")
 

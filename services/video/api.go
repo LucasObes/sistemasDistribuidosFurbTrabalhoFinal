@@ -35,6 +35,7 @@ func (a *API) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		if err := a.repository.Ping(r.Context()); err != nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unhealthy", "error": err.Error()})
+
 			return
 		}
 
@@ -57,6 +58,7 @@ func (a *API) upload(w http.ResponseWriter, r *http.Request) {
 	if existing, ok := a.findByIdempotencyKey(r, idemKey); ok {
 		slog.Info("duplicate upload ignored (idempotency key)", "videoId", existing, "key", idemKey)
 		writeJSON(w, http.StatusAccepted, map[string]string{"id": existing, "statusUrl": "/videos/" + existing})
+
 		return
 	}
 
@@ -107,6 +109,7 @@ func (a *API) upload(w http.ResponseWriter, r *http.Request) {
 
 		if existing, ok := a.findByIdempotencyKey(r, v.IdempotencyKey); ok {
 			writeJSON(w, http.StatusAccepted, map[string]string{"id": existing, "statusUrl": "/videos/" + existing})
+
 			return
 		}
 

@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="AWSSDK.SimpleNotificationService" Version="4.1.0.2" />
+    <PackageReference Include="AWSSDK.SQS" Version="4.1.0.2" />
     <PackageReference Include="Dapper" Version="2.1.66" />
     <PackageReference Include="Npgsql" Version="9.0.4" />
     <PackageReference Include="RabbitMQ.Client" Version="7.1.2" />

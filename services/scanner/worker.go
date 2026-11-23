@@ -42,6 +42,7 @@ func (w *Worker) Handle(ctx context.Context, env messaging.Envelope) error {
 	w.log.Info("scanning", "videoId", req.VideoID, "engine", w.engine.Name())
 
 	result := contracts.VideoScanned{VideoID: req.VideoID, ScannerID: w.id, Result: contracts.ScanClean}
+
 	verdict, scanErr := scan(ctx, w.store, w.engine, req)
 
 	switch {
