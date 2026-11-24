@@ -455,6 +455,7 @@ docker exec $(docker ps -q --filter label=ministack=rds) psql -U postgres -d vid
 ## Referências
 
 - [README](../README.md): como rodar, estrutura e comandos.
+- [COMPONENTES.md](COMPONENTES.md): cada componente, com quem se conecta e por qual biblioteca.
 - [contracts/README.md](../contracts/README.md): eventos, produtores e consumidores.
 - [services/BACKEND.md](../services/BACKEND.md): composição dos backends, testes Go e C#.
 - [infra/ministack/README.md](../infra/ministack/README.md): detalhes do MiniStack e tempos do SNS/SQS.

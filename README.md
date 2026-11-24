@@ -4,8 +4,8 @@ Trabalho final de Sistemas Distribuídos (FURB). Um usuário envia um vídeo. O 
 **quarentena (staging)** até passar pela **análise de vírus** e pela **revisão humana**. Só então é
 publicado em `/stream?id=<id>` e os **seguidores** do autor são notificados.
 
-Para a apresentação, veja a [documentação técnica](docs/DOCUMENTACAO-TECNICA.md) e um documento por cenário de
-falha em [`docs/testes`](docs/testes).
+Para a apresentação, veja a [documentação técnica](docs/DOCUMENTACAO-TECNICA.md), o
+[mapa de componentes](docs/COMPONENTES.md) e um documento por cenário de falha em [`docs/testes`](docs/testes).
 
 ## Como rodar (modo da defesa: AWS local com MiniStack)
 
@@ -250,7 +250,7 @@ Endpoints, credenciais e nomes de filas vêm de variáveis de ambiente. Para a A
 
 ```
 contracts/            JSON Schemas do envelope e dos eventos
-docs/                 Documentação técnica e um documento por cenário de falha (docs/testes)
+docs/                 Documentação técnica, componentes e um documento por cenário de falha (docs/testes)
 infra/                Postgres (bancos por serviço), RabbitMQ (filas/DLQs), MiniStack (buckets)
 scripts/demo/         Roteiros F1–F8 (MiniStack e --local), monitor e teste de carga, em Python
 scripts/              Subir/parar o MiniStack, testes de integração e checagem de espaçamento
