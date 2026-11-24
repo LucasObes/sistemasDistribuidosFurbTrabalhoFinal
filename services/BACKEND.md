@@ -29,8 +29,8 @@ Os clientes AWS ficam nos adapters; o outbox conserva o envelope e o messageId e
 Cada consumidor lê uma mensagem por vez, renova a visibilidade durante o trabalho e só a exclui
 após o handler confirmar sua transação. Uma falha devolve a mensagem à fila após
 `SQS_RETRY_DELAY_SECONDS` (padrão 3), e a fila aplica a DLQ pelo número de recebimentos; a
-visibilidade é `SQS_VISIBILITY_SECONDS` (padrão 30). No desligamento, a mensagem em processamento
-é devolvida na hora. O long poll é curto (5 s) e, em Go, os clientes AWS têm prazo de resposta
+visibilidade é `SQS_VISIBILITY_SECONDS` (padrão 30; o MiniStack usa 10). No desligamento, a mensagem em processamento
+é devolvida na hora. O long poll é curto (2 s) e, em Go, os clientes AWS têm prazo de resposta
 (15 s no SQS/SNS, 30 s no S3) para não pendurar numa conexão morta. Filas lógicas com pontos são
 convertidas para nomes SQS com hífens. O modo RabbitMQ continua sendo o padrão do código; o modo
 da defesa (MiniStack) seleciona `sqs` no provisionamento.

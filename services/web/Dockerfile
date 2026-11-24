@@ -16,7 +16,7 @@ COPY web/src ./src
 RUN mkdir -p runtime/sessions src/public/assets \
  && chown -R www-data:www-data runtime src/public/assets
 
-HEALTHCHECK --interval=5s --timeout=3s --retries=10 CMD curl -fs http://localhost/health || exit 1
+HEALTHCHECK --interval=5s --start-period=30s --start-interval=1s --timeout=3s --retries=10 CMD curl -fs http://localhost/health || exit 1
 
 # Cria a tabela de usuários (e o admin) antes de subir o Apache.
 CMD ["sh", "-c", "php src/yii setup/init && chown -R www-data:www-data runtime && exec apache2-foreground"]

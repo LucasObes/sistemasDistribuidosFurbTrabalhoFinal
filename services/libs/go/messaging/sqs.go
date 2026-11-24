@@ -27,7 +27,7 @@ import (
 // reaparece quando a visibilidade expira.
 // longPollSeconds é curto de propósito: quando uma tarefa é encerrada, o emulador ainda pode
 // entregar uma mensagem ao long poll aberto por ela, e essa mensagem some até a visibilidade expirar.
-const longPollSeconds = 5
+const longPollSeconds = 2
 
 type SQSBus struct {
 	topics      topicPublisher

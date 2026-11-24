@@ -35,15 +35,15 @@ SERVICES = {"video": (8081, 18081), "quota": (8082, 18082),
             "notification": (8083, 18083), "importer": (8084, 18084),
             "scanner": (8090, None), "web": (80, 18080)}
 
-# Tempo em que a mensagem fica invisível durante o processamento (renovado enquanto o handler
-# trabalha). Se o consumidor morrer (F2), ela volta para a fila depois desse prazo.
-VISIBILITY_SECONDS = "30"
+# Tempo em que a mensagem fica invisível durante o processamento (renovado a cada terço do prazo
+# enquanto o handler trabalha). Se o consumidor morrer (F2), ela volta para a fila depois desse prazo.
+VISIBILITY_SECONDS = "10"
 # Depois de uma falha, a mensagem volta para a fila após este atraso (F4 chega à DLQ em segundos).
 RETRY_DELAY_SECONDS = "3"
 MAX_RECEIVES = 4
 # Long poll curto (os adaptadores usam o mesmo valor): o emulador pode entregar uma mensagem ao
 # long poll aberto por uma tarefa que acabou de ser encerrada.
-LONG_POLL_SECONDS = 5
+LONG_POLL_SECONDS = 2
 
 
 def client(service):
@@ -161,6 +161,7 @@ def environment(name, endpoint):
         env.update(SCANNER_DRIVER=os.environ.get("SCANNER_DRIVER", "eicar"),
                    SCANNER_INFECTED_RATE=os.environ.get("SCANNER_INFECTED_RATE", "0"),
                    SCANNER_LATENCY_MS=os.environ.get("SCANNER_LATENCY_MS", "0"),
+                   SCANNER_LATENCY_JITTER_MS=os.environ.get("SCANNER_LATENCY_JITTER_MS", "0"),
                    SCANNER_FAIL_RATE=os.environ.get("SCANNER_FAIL_RATE", "0"))
     elif name == "video":
         env["SCAN_TIMEOUT_SECONDS"] = os.environ.get("SCAN_TIMEOUT_SECONDS", "60")
@@ -182,7 +183,10 @@ def environment(name, endpoint):
 
 def container_definition(name, env):
     internal, external = SERVICES[name]
+    # As imagens só existem no Docker local. Sem versionConsistency, o ECS consulta o registry
+    # (três tentativas que falham) antes de cada deploy e sobe uma tarefa por vez.
     container = {"name": name, "image": f"streamhub-ministack/{name}:dev", "essential": True,
+                 "versionConsistency": "disabled",
                  "environment": [{"name": k, "value": v} for k, v in sorted(env.items())],
                  "extraHosts": [{"hostname": "host.docker.internal", "ipAddress": "host-gateway"}]}
 
@@ -208,11 +212,11 @@ def apply(ecs, name, env, desired):
         # Portas fixas locais: encerra a revisão anterior antes da substituição.
         ecs.update_service(cluster=CLUSTER, service=name, desiredCount=0)
 
-        for _ in range(60):
+        for _ in range(120):
             if not ecs.list_tasks(cluster=CLUSTER, serviceName=name, desiredStatus="RUNNING")["taskArns"]:
                 break
 
-            time.sleep(1)
+            time.sleep(0.5)
         else:
             raise RuntimeError(f"Previous ECS tasks did not stop: {name}")
 
@@ -227,7 +231,7 @@ def wait_rollout(ecs, name, task):
     Uma tarefa antiga ainda encerrando poderia receber mensagens com a configuração anterior.
     """
 
-    for _ in range(90):
+    for _ in range(180):
         arns = ecs.list_tasks(cluster=CLUSTER, serviceName=name, desiredStatus="RUNNING")["taskArns"]
         tasks = ecs.describe_tasks(cluster=CLUSTER, tasks=arns)["tasks"] if arns else []
         running = [t for t in tasks if t.get("lastStatus") == "RUNNING"]
@@ -241,18 +245,18 @@ def wait_rollout(ecs, name, task):
 
             return
 
-        time.sleep(1)
+        time.sleep(0.5)
 
     raise RuntimeError(f"ECS rollout did not finish: {name}")
 
 
 def wait_ready(ecs, names):
-    for _ in range(120):
+    for _ in range(480):
         try:
             services = ecs.describe_services(cluster=CLUSTER, services=names)["services"]
 
             if len(services) != len(names) or any(s["runningCount"] < s["desiredCount"] for s in services):
-                time.sleep(2)
+                time.sleep(0.5)
                 continue
 
             for name in names:
@@ -263,7 +267,7 @@ def wait_ready(ecs, names):
 
             return
         except (OSError, urllib.error.URLError):
-            time.sleep(2)
+            time.sleep(0.5)
 
     raise RuntimeError("ECS HTTP health checks failed; inspect task container logs")
 

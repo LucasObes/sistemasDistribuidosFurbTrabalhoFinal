@@ -24,7 +24,8 @@ demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
 - O modo AWS local autorizado usa SNS/SQS no lugar do RabbitMQ, preservando os contratos e inbox/outbox.
 - **Envelope comum** em toda mensagem, documentado em `contracts/`.
 - **Health check** em todo serviço.
-- **Sobe com um único `docker compose up --build`** (modo da defesa: `docker compose -f docker-compose.ministack.yml up --build`).
+- **Sobe com um único `docker compose up --build`.** O `docker-compose.yml` é o modo MiniStack (padrão e da defesa);
+  o modo RabbitMQ é `docker compose -f docker-compose.local.yml up --build`.
 - **Requisitos R1–R6 e cenários de falha F1–F8:** a tabela no README aponta onde cada um está no código. Se mover
   código, atualize essas referências.
 
@@ -36,16 +37,17 @@ demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
 | `services/video` | Go. Upload (202), **saga orquestrada** ([saga.go](services/video/saga.go)), revisão, serve a mídia local. Aceita o header `Idempotency-Key` no `POST /videos`. |
 | `services/scanner` | Go, sem estado, N réplicas competindo na fila. Engines em `scanner/engine` (`random`, `eicar`, `clamav`, decorator `Unstable`). |
 | `services/importer` | Go. Importa do YouTube com yt-dlp + ffmpeg (+ deno) e faz `POST /videos` em nome do usuário. |
-| `services/loadtest` | Ferramenta Go de carga/observação, fora do ECS. Painel em :18085, cliente HTTP injetado, métricas ECS/SQS/Docker e assets separados. Guia no README do serviço. |
 | `services/quota` | C# (.NET 10, minimal API). Cota de vídeos por usuário. |
 | `services/notification` | C#. Quem segue quem e as notificações. |
 | `services/libs/go` | Módulo `streamhub/libs`: `contracts` (eventos), `messaging` (Bus/RabbitMQ), `postgres` (Connect, InTx, inbox `MarkProcessed`, outbox `Enqueue` + relay), `storage` (local/S3). |
 | `services/libs/dotnet/StreamHub.Shared` | Equivalente em C#: envelope, contratos, bus, inbox/outbox. |
 | `contracts/` | JSON Schemas do envelope e de cada evento, mais a tabela produtor → consumidor → fila. |
 | `infra/` | `postgres/init.sql` (um banco e um usuário por serviço), `rabbitmq/definitions.json` (filas, DLQs, bindings), MiniStack. |
-| `scripts/` | Testes de falha F3, F4 e F5 do modo RabbitMQ (PowerShell 7). Em `scripts/ministack`, os roteiros F1–F8 do modo MiniStack e `set-env.ps1`. |
-| `docker-compose.aws.yml` | Override que troca o storage para S3 (MiniStack). |
-| `docker-compose.ministack.yml` | **Modo da defesa.** Ambiente AWS local completo: S3, RDS, SNS/SQS e ECS, com um único `docker compose -f docker-compose.ministack.yml up --build`. Provisionamento em `infra/ministack/provision.py` (também `set`/`scale`); detalhes em `infra/ministack/README.md`. |
+| `scripts/demo` | Roteiros F1–F8 em Python (o mesmo roteiro roda no MiniStack, padrão, e no modo RabbitMQ com `--local`; ambientes como Strategy em `environments.py`), com asserções, checagem de sobrevivência e código de saída 1 em caso de falha. Também `run_all.py`, `monitor.py`, `set_env.py` e `load_test.py`. |
+| `scripts/` | Subir/parar o MiniStack, testes de integração (`test-backends.ps1`, `test-ministack.ps1`) e `check-spacing.py`. |
+| `docker-compose.yml` | **Padrão e modo da defesa.** Ambiente AWS local completo (MiniStack): S3, RDS, SNS/SQS e ECS, com um único `docker compose up --build`. Provisionamento em `infra/ministack/provision.py` (também `set`/`scale`); detalhes em `infra/ministack/README.md`. |
+| `docker-compose.local.yml` | Modo alternativo sem nuvem: RabbitMQ, PostgreSQL e storage em volume, com Compose puro. |
+| `docker-compose.aws.yml` | Override do modo local que troca o storage para S3 (MiniStack). |
 
 ## Espaçamento em todo o código próprio
 
@@ -85,7 +87,8 @@ demo estão no [README.md](README.md). Leia-o antes de mudanças grandes.
 
 **Novo serviço:**
 1. Banco em `infra/postgres/init.sql`.
-2. Serviço no `docker-compose.yml`, com healthcheck e `depends_on` com `service_healthy`.
+2. Serviço ECS em `infra/ministack/provision.py` (+ serviço de imagem no `docker-compose.yml`) e no
+   `docker-compose.local.yml`, com healthcheck e `depends_on` com `service_healthy`.
 3. Se o web chamar o serviço, registre seu endpoint em `services/web/src/config/common.php` e crie o cliente em `src/services`.
 4. Atualize o README: diagrama, tabela de serviços e lista de bancos.
 
@@ -95,9 +98,13 @@ e selecione-o no `NewFromEnv` correspondente via variável de ambiente.
 ## Comandos
 
 ```powershell
-docker compose up -d --build                       # tudo
-docker compose up -d --build video importer        # só o que mudou
-docker compose logs -f video                       # logs (procure correlationId)
+# Padrão: MiniStack (os serviços rodam como tarefas ECS; o provision reaplica tudo a cada up)
+docker compose up -d --build                       # tudo, inclusive depois de mudar código
+docker logs -f $(docker ps -q --filter ancestor=streamhub-ministack/video:dev)   # logs (procure correlationId)
+
+# Modo local alternativo (RabbitMQ)
+docker compose -f docker-compose.local.yml up -d --build video importer   # só o que mudou
+docker compose -f docker-compose.local.yml logs -f video
 
 # Compilar Go localmente (cada serviço é um módulo; libs via replace => ../libs/go)
 cd services\video; go build -o NUL .; go vet .
@@ -106,16 +113,18 @@ cd services\libs\go; go build ./...               # depois de mexer nas libs, re
 # C#
 dotnet build services\quota\Quota.csproj
 
-# Testes de falha (com a stack rodando)
-pwsh scripts\f3-duplicates.ps1; pwsh scripts\f4-poison.ps1; pwsh scripts\f5-concurrency.ps1
+# Testes de falha (com a stack rodando; Python 3, boto3 no modo MiniStack: pip install -r scripts\demo\requirements.txt)
+python scripts\demo\f1_compensation.py            # ... f2 a f8; saem com código 1 se algo falhar
+python scripts\demo\run_all.py                    # os oito em sequência
+python scripts\demo\load_test.py --rate 3 --duration 60
+python scripts\demo\monitor.py --cpu              # filas, DLQs, réplicas e CPU ao vivo
+python scripts\demo\set_env.py scanner SCANNER_FAIL_RATE=1
 
-# Modo MiniStack (defesa): sobe tudo; roteiros F1–F8; troca de variável de um service ECS
-docker compose -f docker-compose.ministack.yml up -d --build
-pwsh scripts\ministack\f1-compensation.ps1        # ... f2 a f8
-pwsh scripts\ministack\set-env.ps1 scanner SCANNER_FAIL_RATE=1
+# Os mesmos roteiros no modo local (RabbitMQ): acrescente --local
+python scripts\demo\run_all.py --local
 ```
 
-| Recurso | Modo local (RabbitMQ) | Modo MiniStack (defesa) |
+| Recurso | Modo local (`--local`, RabbitMQ) | Modo MiniStack (padrão e defesa) |
 |---|---|---|
 | web | `:8080` (admin/admin é avaliador) | `:18080` |
 | video | `:8081` | `:18081` |
@@ -125,8 +134,8 @@ pwsh scripts\ministack\set-env.ps1 scanner SCANNER_FAIL_RATE=1
 | Broker | RabbitMQ UI `:15672` (streamhub/streamhub) | SNS/SQS em `:4566` |
 | Postgres | `:5432`. Superusuário postgres/postgres; cada banco tem usuário e senha iguais ao nome. | RDS: contêiner `ministack-rds-*` na rede `streamhub-ministack` (mesmos usuários) |
 
-SQL rápido: `docker compose exec -T postgres psql -U postgres -d video -c "select id,title,status from videos"`.
-No MiniStack: `docker exec $(docker ps -q --filter label=ministack=rds) psql -U postgres -d video -c "..."`.
+SQL rápido: `docker exec $(docker ps -q --filter label=ministack=rds) psql -U postgres -d video -c "select id,title,status from videos"`.
+No modo local: `docker compose -f docker-compose.local.yml exec -T postgres psql -U postgres -d video -c "..."`.
 
 O web tem testes PHPUnit: `cd services/web`, `composer install`, `composer test` e `composer check-style`.
 Para os fluxos distribuídos, valide de ponta a ponta com a stack rodando, usando a API com os headers
@@ -161,11 +170,12 @@ Para os fluxos distribuídos, valide de ponta a ponta com a stack rodando, usand
 
 - **`init.sql` e `definitions.json` só são lidos na criação do volume ou no boot:**
   - Banco novo num volume existente: crie à mão com `psql -U postgres`.
-  - Fila nova: `docker compose restart rabbitmq`.
+  - Fila nova (modo local): `docker compose -f docker-compose.local.yml restart rabbitmq`. No MiniStack, filas
+    e assinaturas vêm do `provision.py`, reaplicado a cada `docker compose up`.
 - **MiniStack:**
   - Não fixe `hostname` no serviço `ministack` (o ECS descobre a rede das tarefas pelo hostname).
   - Parar o MiniStack remove as tarefas ECS e o PostgreSQL do RDS; recupere com
-    `docker compose -f docker-compose.ministack.yml up -d` (dados voltam do volume). Encerre com `scripts/stop-ministack.ps1`.
+    `docker compose up -d` (dados voltam do volume). Encerre com `scripts/stop-ministack.ps1`.
 - **Autenticação:** é feita só pelo web (sessão PHP). Os serviços internos confiam nos headers `X-User-Id` e
   `X-User-Name`. Não exponha esse padrão como se fosse seguro.
 - **Mídia:**

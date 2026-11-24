@@ -1,11 +1,13 @@
-# AWS local com MiniStack (modo da defesa)
+# AWS local com MiniStack (modo padrão e da defesa)
 
-Este ambiente é separado da stack padrão com PostgreSQL/RabbitMQ e não requer conta AWS. Requer Docker Desktop
-com contêineres Linux; os roteiros de falha usam PowerShell 7. O provisionador Python é uma ferramenta de
+Este é o ambiente padrão do `docker-compose.yml` e não requer conta AWS. O modo alternativo com
+PostgreSQL/RabbitMQ em contêiner fica em `docker-compose.local.yml`. Requer Docker Desktop
+com contêineres Linux; os roteiros de falha e o teste de carga usam Python 3 com `boto3`
+(`pip install -r scripts/demo/requirements.txt`). O provisionador Python é uma ferramenta de
 infraestrutura; os serviços continuam em PHP, Go e C#.
 
 ```powershell
-docker compose -f docker-compose.ministack.yml up --build
+docker compose up --build
 ```
 
 O único comando constrói as seis imagens (`streamhub-ministack/<serviço>:dev`), inicia o MiniStack e roda o
@@ -19,38 +21,41 @@ O único comando constrói as seis imagens (`streamhub-ministack/<serviço>:dev`
 - ECS: cluster `streamhub`, seis services e duas tarefas iniciais do scanner.
 
 Depois sobe o controlador de escala: scanner entre duas e seis tarefas, alvo de cinco mensagens por tarefa,
-consulta ao SQS a cada dez segundos e redução para duas após cinco minutos sem mensagens.
-`pwsh scripts/start-ministack.ps1` faz o mesmo (com `-LoadTest`, inclui o painel de carga).
+consulta ao SQS a cada dez segundos e redução para duas após 60 s sem mensagens (`SCANNER_SCALE_IN_SECONDS`).
+`pwsh scripts/start-ministack.ps1` faz o mesmo.
 
 Aplicação: http://localhost:18080 (admin/admin). APIs: vídeo 18081, cota 18082, notificações 18083 e
-importação 18084. MiniStack: localhost:4566. Essa porta não pode estar ocupada pelo override antigo
-`docker-compose.aws.yml`.
+importação 18084. MiniStack: localhost:4566. Essa porta não pode estar ocupada pelo override
+`docker-compose.aws.yml` do modo local.
 
 ## Operação durante a demonstração
 
 ```powershell
 # Troca variáveis de um único service (nova revisão da task definition; os demais seguem rodando)
-pwsh scripts/ministack/set-env.ps1 scanner SCANNER_FAIL_RATE=1
-pwsh scripts/ministack/set-env.ps1 video SCAN_TIMEOUT_SECONDS=6
+python scripts/demo/set_env.py scanner SCANNER_FAIL_RATE=1
+python scripts/demo/set_env.py video SCAN_TIMEOUT_SECONDS=6
 
 # Escala manual de um service sem porta no host
-docker compose -f docker-compose.ministack.yml run --rm --no-deps provision python provision.py scale scanner 3
+docker compose run --rm --no-deps provision python provision.py scale scanner 3
 
-# Filas (visíveis/em processamento), incluindo DLQs
-docker compose -f docker-compose.ministack.yml run --rm --no-deps provision python tools.py queues
+# Filas (prontas/em processamento), DLQs, réplicas do scanner e CPU ao vivo
+python scripts/demo/monitor.py --cpu
+
+# Teste de carga (o controlador de escala sobe e desce o scanner)
+python scripts/demo/load_test.py --rate 3 --duration 60
 ```
 
-Os roteiros F1–F8 ficam em `scripts/ministack` (tabela no README principal). O scanner troca de configuração por
-deploy contínuo do ECS; serviços com porta fixa no host (ex.: `video`) são zerados e recriados, com interrupção
-breve da API.
+Os roteiros F1–F8 ficam em `scripts/demo` e rodam no MiniStack por padrão (tabela no README principal). O scanner troca
+de configuração por deploy contínuo do ECS; serviços com porta fixa no host (ex.: `video`) são zerados e recriados,
+com interrupção breve da API.
 
 ## Mensageria SNS/SQS: tempos
 
 | Parâmetro | Valor | Motivo |
 |---|---|---|
-| Visibilidade | 30 s, renovada a cada 10 s durante o processamento | Se a tarefa morrer (F2), a mensagem reaparece em até 30 s |
+| Visibilidade | 10 s, renovada a cada ~3 s durante o processamento | Se a tarefa morrer (F2), a mensagem reaparece em até 10 s |
 | Nova tentativa após falha | 3 s (`ChangeMessageVisibility`) | A mensagem venenosa chega à DLQ em segundos (F4), não em minutos |
-| Long poll | 5 s | O emulador pode entregar uma mensagem ao long poll aberto por uma tarefa que acabou de ser encerrada; essa mensagem fica presa até a visibilidade expirar |
+| Long poll | 2 s | O emulador pode entregar uma mensagem ao long poll aberto por uma tarefa que acabou de ser encerrada; essa mensagem fica presa até a visibilidade expirar |
 | Prazo de resposta HTTP (Go) | 15 s no SQS/SNS, 30 s no S3 | Com o broker fora da rede, uma conexão keep-alive morta pendurava a chamada para sempre |
 
 Ao receber SIGTERM, o consumidor devolve a mensagem que estava processando na hora.
@@ -62,7 +67,7 @@ serviço `ministack`: ele descobre a própria rede (e a das tarefas) pelo hostna
 
 O MiniStack também emula o ECS e o RDS. Ao ser parado, ele remove as tarefas e o PostgreSQL que criou: isso
 equivale a derrubar a região inteira. Para recuperar, rode de novo
-`docker compose -f docker-compose.ministack.yml up -d`: o RDS volta do volume persistido, com os dados intactos, e o
+`docker compose up -d`: o RDS volta do volume persistido, com os dados intactos, e o
 `provision` recria as tarefas. Por isso a F6 (broker fora) corta só a rede do emulador.
 
 Para encerrar o ambiente, use o script de parada (só `docker compose down` não garante parar as tarefas ECS e o
@@ -73,7 +78,7 @@ pwsh scripts/stop-ministack.ps1
 ```
 
 Não use `down -v` se quiser manter os dados. Para recomeçar do zero, depois do script de parada:
-`docker compose -f docker-compose.ministack.yml down -v` e remova o volume `ministack-rds-*-data`.
+`docker compose down -v` e remova o volume `ministack-rds-*-data`.
 
 As APIs usam portas fixas e uma réplica neste ambiente. O scanner não publica portas e pode escalar. O web usa
 sessão em arquivo; múltiplas réplicas exigiriam sessão compartilhada. Uma implantação real deve usar
@@ -90,8 +95,8 @@ intencionalmente local. A implantação real exige infraestrutura própria.
 ## Verificação
 
 ```powershell
-docker compose -f docker-compose.ministack.yml logs provision autoscaler
-docker compose -f docker-compose.ministack.yml run --rm --no-deps provision python -c "from provision import client; print(client('ecs').describe_services(cluster='streamhub', services=['scanner']))"
+docker compose logs provision autoscaler
+docker compose run --rm --no-deps provision python -c "from provision import client; print(client('ecs').describe_services(cluster='streamhub', services=['scanner']))"
 ```
 
 O teste de integração em `scripts/test-ministack.ps1` valida upload, análise, publicação, download S3, cota e

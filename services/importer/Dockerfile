@@ -16,5 +16,5 @@ RUN apt-get update \
  && chmod +x /usr/local/bin/yt-dlp
 COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
 COPY --from=build /out/importer /usr/local/bin/importer
-HEALTHCHECK --interval=10s --timeout=3s --retries=5 CMD curl -fsS http://localhost:8084/health || exit 1
+HEALTHCHECK --interval=10s --start-period=30s --start-interval=1s --timeout=3s --retries=5 CMD curl -fsS http://localhost:8084/health || exit 1
 ENTRYPOINT ["importer"]

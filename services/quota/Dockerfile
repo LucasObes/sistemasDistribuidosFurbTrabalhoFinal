@@ -10,5 +10,5 @@ WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_URLS=http://+:8082
 EXPOSE 8082
-HEALTHCHECK --interval=5s --timeout=3s --retries=10 CMD curl -fs http://localhost:8082/health || exit 1
+HEALTHCHECK --interval=5s --start-period=30s --start-interval=1s --timeout=3s --retries=10 CMD curl -fs http://localhost:8082/health || exit 1
 ENTRYPOINT ["dotnet", "Quota.dll"]

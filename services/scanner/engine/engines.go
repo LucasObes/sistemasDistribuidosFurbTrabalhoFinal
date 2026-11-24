@@ -120,21 +120,35 @@ func (c *ClamAV) Scan(ctx context.Context, file io.Reader) (Verdict, error) {
 }
 
 // Unstable é um decorator que simula uma dependência lenta e instável (R5).
+// Cada análise demora LatencyMS ± um valor sorteado até JitterMS, como um antivírus real,
+// em que arquivos diferentes levam tempos diferentes.
 type Unstable struct {
 	Inner     Engine
 	LatencyMS int
+	JitterMS  int
 	FailRate  float64
 }
 
 func (u *Unstable) Name() string {
-	return fmt.Sprintf("%s +latency=%dms +failRate=%.2f", u.Inner.Name(), u.LatencyMS, u.FailRate)
+	return fmt.Sprintf("%s +latency=%d±%dms +failRate=%.2f", u.Inner.Name(), u.LatencyMS, u.JitterMS, u.FailRate)
+}
+
+// Delay sorteia o tempo desta análise, uniforme entre LatencyMS-JitterMS e LatencyMS+JitterMS (mínimo 0).
+func (u *Unstable) Delay() time.Duration {
+	ms := u.LatencyMS
+
+	if u.JitterMS > 0 {
+		ms += rand.IntN(2*u.JitterMS+1) - u.JitterMS
+	}
+
+	return time.Duration(max(ms, 0)) * time.Millisecond
 }
 
 func (u *Unstable) Scan(ctx context.Context, file io.Reader) (Verdict, error) {
 	select {
 	case <-ctx.Done():
 		return Verdict{}, ctx.Err()
-	case <-time.After(time.Duration(u.LatencyMS) * time.Millisecond):
+	case <-time.After(u.Delay()):
 	}
 
 	if rand.Float64() < u.FailRate {

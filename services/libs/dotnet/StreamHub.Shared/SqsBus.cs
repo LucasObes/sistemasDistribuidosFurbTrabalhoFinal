@@ -19,7 +19,7 @@ public sealed class SqsBus(
 {
     private const string ReceiveCount = "ApproximateReceiveCount";
     // Long poll curto: o emulador pode entregar uma mensagem ao long poll de uma tarefa já encerrada.
-    private const int LongPollSeconds = 5;
+    private const int LongPollSeconds = 2;
     private readonly string _topicPrefix = Env.Required("SNS_TOPIC_PREFIX");
     private readonly int _visibilitySeconds = int.Parse(Env.Get("SQS_VISIBILITY_SECONDS", "30"));
     private readonly int _retryDelaySeconds = int.Parse(Env.Get("SQS_RETRY_DELAY_SECONDS", "3"));

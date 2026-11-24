@@ -1,5 +1,5 @@
-# Override opcional: troca a estratégia de armazenamento para S3 (emulado pelo MiniStack).
-#   docker compose -f docker-compose.yml -f docker-compose.aws.yml up --build
+# Override opcional do modo local: troca a estratégia de armazenamento para S3 (emulado pelo MiniStack).
+#   docker compose -f docker-compose.local.yml -f docker-compose.aws.yml up --build
 # Para usar a AWS de verdade: remova o ministack/S3_ENDPOINT e informe credenciais reais.
 
 x-s3-env: &s3-env

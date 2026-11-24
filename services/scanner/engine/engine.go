@@ -6,7 +6,8 @@
 //   - clamav: usa um clamd real via TCP (CLAMAV_ADDR, ex.: clamav:3310)
 //
 // Qualquer motor é embrulhado pelo Unstable (decorator), que adiciona latência
-// e taxa de falha configuráveis (R5): SCANNER_LATENCY_MS e SCANNER_FAIL_RATE.
+// e taxa de falha configuráveis (R5): SCANNER_LATENCY_MS, SCANNER_LATENCY_JITTER_MS
+// (variação sorteada para mais ou para menos em cada análise) e SCANNER_FAIL_RATE.
 package engine
 
 import (
@@ -44,9 +45,12 @@ func NewFromEnv(getenv func(string) string) (Engine, error) {
 	}
 
 	latency, _ := strconv.Atoi(envOr(getenv, "SCANNER_LATENCY_MS", "2000"))
+	jitter, _ := strconv.Atoi(envOr(getenv, "SCANNER_LATENCY_JITTER_MS", "0"))
+
 	return &Unstable{
 		Inner:     inner,
 		LatencyMS: latency,
+		JitterMS:  jitter,
 		FailRate:  floatEnv(getenv, "SCANNER_FAIL_RATE", 0),
 	}, nil
 }

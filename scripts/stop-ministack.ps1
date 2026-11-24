@@ -1,7 +1,7 @@
-# Encerra o modo MiniStack: painel de carga, controlador de escala, tarefas ECS, PostgreSQL do RDS
+# Encerra o modo MiniStack: controlador de escala, tarefas ECS, PostgreSQL do RDS
 # e o próprio MiniStack. Os volumes (dados) são preservados.
 #   pwsh scripts/stop-ministack.ps1
-# Para subir de novo: docker compose -f docker-compose.ministack.yml up -d
+# Para subir de novo: docker compose up -d
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot -Parent)
 
@@ -14,11 +14,11 @@ try {
         return
     }
 
-    $compose = @('-f', 'docker-compose.ministack.yml', '-f', 'docker-compose.loadtest.yml')
+    $compose = @('-f', 'docker-compose.yml')
 
-    docker compose @compose stop loadtest autoscaler
+    docker compose @compose stop autoscaler
 
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao parar o painel de carga e o controlador de escala' }
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao parar o controlador de escala' }
 
     $ministack = docker compose @compose ps -q --status running ministack
 
@@ -43,7 +43,7 @@ try {
 
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao parar o MiniStack' }
 
-    Write-Host 'Ambiente MiniStack parado. Volumes preservados; para subir de novo: docker compose -f docker-compose.ministack.yml up -d'
+    Write-Host 'Ambiente MiniStack parado. Volumes preservados; para subir de novo: docker compose up -d'
 }
 finally {
     Pop-Location

@@ -38,6 +38,9 @@ Na raiz do repositório:
 docker compose up --build
 ```
 
+O comando sobe o modo padrão (MiniStack, web em http://localhost:18080). Para o modo local com RabbitMQ
+(web em http://localhost:8080), use `docker compose -f docker-compose.local.yml up --build`.
+
 O contêiner instala as versões de produção de `composer.lock`, prepara o schema existente e
 preserva as contas e hashes de senha atuais. O usuário avaliador `admin/admin` só é criado se não existir.
 O Apache publica apenas `src/public`; configurações, vendor e runtime ficam fora da raiz pública.
