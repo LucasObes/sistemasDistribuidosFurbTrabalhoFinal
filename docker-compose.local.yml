@@ -1,0 +1,132 @@
+# StreamHub: sobe tudo com `docker compose up --build`.
+# Interface: http://localhost:8080  (login avaliador: admin / admin)
+# RabbitMQ:  http://localhost:15672 (streamhub / streamhub)
+
+x-broker-env: &broker-env
+  BROKER_DRIVER: rabbitmq
+  RABBITMQ_URL: amqp://streamhub:streamhub@rabbitmq:5672/
+  RABBITMQ_EXCHANGE: events
+
+# Estratégia de armazenamento: local (volume compartilhado). Para S3/MiniStack
+# use também docker-compose.aws.yml.
+x-storage-env: &storage-env
+  STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+  LOCAL_STORAGE_DIR: /data
+  MEDIA_PUBLIC_URL: http://localhost:8081
+  MEDIA_SIGNING_KEY: troque-esta-chave
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    volumes:
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - rabbitdata:/var/lib/rabbitmq
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  web:
+    build: { context: ./services, dockerfile: web/Dockerfile }
+    environment:
+      ACCOUNTS_DSN: pgsql:host=postgres;dbname=accounts
+      ACCOUNTS_USER: accounts
+      ACCOUNTS_PASSWORD: accounts
+      VIDEO_API_URL: http://video:8081
+      QUOTA_API_URL: http://quota:8082
+      NOTIFICATION_API_URL: http://notification:8083
+      IMPORTER_API_URL: http://importer:8084
+      COOKIE_VALIDATION_KEY: ${COOKIE_VALIDATION_KEY:-}
+    ports: ["8080:80"]
+    volumes: [web-runtime:/var/www/app/runtime]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  video:
+    build: { context: ./services, dockerfile: video/Dockerfile }
+    environment:
+      <<: [*broker-env, *storage-env]
+      DATABASE_URL: postgres://video:video@postgres:5432/video
+      SCAN_TIMEOUT_SECONDS: ${SCAN_TIMEOUT_SECONDS:-60}
+    volumes: [storage:/data]
+    # Exposta porque o navegador baixa o vídeo direto daqui (URL assinada).
+    ports: ["8081:8081"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  scanner:
+    build: { context: ./services, dockerfile: scanner/Dockerfile }
+    environment:
+      <<: [*broker-env, *storage-env]
+      SCANNER_DRIVER: ${SCANNER_DRIVER:-random}
+      SCANNER_INFECTED_RATE: ${SCANNER_INFECTED_RATE:-0.1}
+      SCANNER_LATENCY_MS: ${SCANNER_LATENCY_MS:-2000}
+      SCANNER_FAIL_RATE: ${SCANNER_FAIL_RATE:-0}
+    volumes: [storage:/data:ro]
+    deploy:
+      replicas: ${SCANNER_REPLICAS:-2}
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  quota:
+    build: { context: ./services, dockerfile: quota/Dockerfile }
+    environment:
+      <<: *broker-env
+      DATABASE_URL: Host=postgres;Database=quota;Username=quota;Password=quota
+      QUOTA_LIMIT: ${QUOTA_LIMIT:-10}
+    ports: ["8082:8082"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  notification:
+    build: { context: ./services, dockerfile: notification/Dockerfile }
+    environment:
+      <<: *broker-env
+      DATABASE_URL: Host=postgres;Database=notification;Username=notification;Password=notification
+    ports: ["8083:8083"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  # Importa do YouTube (yt-dlp) e envia ao video-service como um upload normal.
+  importer:
+    build: { context: ./services, dockerfile: importer/Dockerfile }
+    environment:
+      <<: *broker-env
+      DATABASE_URL: postgres://importer:importer@postgres:5432/importer
+      VIDEO_API_URL: http://video:8081
+      IMPORT_WORKERS: ${IMPORT_WORKERS:-2}
+      IMPORT_TIMEOUT_MINUTES: ${IMPORT_TIMEOUT_MINUTES:-20}
+      IMPORT_MAX_FILESIZE: ${IMPORT_MAX_FILESIZE:-4G}
+    ports: ["8084:8084"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      video: { condition: service_started }
+
+volumes:
+  web-runtime:
+  pgdata:
+  rabbitdata:
+  storage:
