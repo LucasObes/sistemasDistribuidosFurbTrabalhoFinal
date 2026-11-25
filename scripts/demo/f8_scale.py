@@ -5,7 +5,9 @@ O que acontece
   - MiniStack: desiredCount do service ECS = 3 (provision.py scale scanner 3);
   - Local (--local): docker compose -f docker-compose.local.yml up --scale scanner=3.
   Cada réplica pega uma mensagem por vez (prefetch 1 / MaxNumberOfMessages 1), então a carga se divide.
-  No fim o scanner volta para 2 réplicas. A escala automática pela fila (controlador
+  Aguarda três scanners saudáveis antes da carga e restaura a configuração no fim. No MiniStack,
+  a escala manual mantém um piso temporário para não disputar com a redução automática.
+  A escala automática pela fila (controlador
   infra/ministack/scaler.py) aparece no teste de carga: python scripts/demo/load_test.py.
 
 O que o roteiro verifica
@@ -33,10 +35,15 @@ VIDEOS = 9
 env = from_args()
 
 step("Escalando o scanner para 3 réplicas (sem vírus sorteado)")
-env.set_env("scanner", SCANNER_INFECTED_RATE=0)
-env.scale("scanner", 3)
 
 try:
+    env.set_env("scanner", SCANNER_INFECTED_RATE=0, SCANNER_FAIL_RATE=0,
+                SCANNER_LATENCY_MS=2000, SCANNER_LATENCY_JITTER_MS=0)
+    env.scale("scanner", 3)
+
+    if not wait_for(lambda: len(env.scanner_containers()) >= 3 and env.healthy(), "três scanners saudáveis", 90):
+        raise RuntimeError("F8: três consumidores saudáveis não disponíveis; carga não enviada")
+
     info(f"Réplicas rodando: {len(env.scanner_containers())}")
     user = new_user_id()
 
@@ -64,7 +71,7 @@ try:
     check(duplicated == 0, f"nenhum vídeo com mais de uma transição para IN_REVIEW ({duplicated})")
     env.reject_test_videos(user)
 finally:
-    step("Voltando o scanner para 2 réplicas")
+    step("Restaurando réplicas e configuração anteriores")
     env.restore()
 
 finish(env, "F8 escala horizontal")

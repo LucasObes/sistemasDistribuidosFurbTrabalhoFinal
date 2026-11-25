@@ -36,6 +36,11 @@ aplicação em http://localhost:8080 e RabbitMQ em http://localhost:15672 (strea
 Roteiro rápido: crie dois usuários, A e B. Em *Usuários*, B segue A. A envia um vídeo em *Meus vídeos*.
 Entre como `admin` em *Revisão* e aprove o vídeo. B recebe uma notificação com o link.
 
+**Monitor visual para os testes de falha:** execute `pwsh scripts/start-monitor.ps1` no host Docker e abra
+<http://127.0.0.1:18085>. Acompanha saúde, tarefas ECS, filas/DLQs, inbox/outbox, saga, S3 e consumo dos
+contêineres enquanto os roteiros rodam em outro terminal. É uma ferramenta passiva de demonstração;
+instruções e limites em [docs/MONITOR-APLICACAO.md](docs/MONITOR-APLICACAO.md).
+
 ## Arquitetura
 
 Modo da defesa (AWS local). Os serviços rodam como tarefas ECS, trocam eventos por SNS/SQS, guardam os

@@ -18,6 +18,7 @@ import docker
 import psycopg
 from psycopg import sql
 from botocore.exceptions import ClientError
+from scaling import hold_manual_count, scaling_lock
 
 ENDPOINT = os.environ["AWS_ENDPOINT_URL"]
 REGION = "us-east-1"
@@ -250,12 +251,17 @@ def wait_rollout(ecs, name, task):
     raise RuntimeError(f"ECS rollout did not finish: {name}")
 
 
-def wait_ready(ecs, names):
+def wait_ready(ecs, names, expected=None):
     for _ in range(480):
         try:
             services = ecs.describe_services(cluster=CLUSTER, services=names)["services"]
 
             if len(services) != len(names) or any(s["runningCount"] < s["desiredCount"] for s in services):
+                time.sleep(0.5)
+                continue
+
+            if expected and any(s["runningCount"] < expected.get(s["serviceName"], 0)
+                                or s["desiredCount"] < expected.get(s["serviceName"], 0) for s in services):
                 time.sleep(0.5)
                 continue
 
@@ -311,8 +317,15 @@ def scale(name, count):
         raise SystemExit("only services without host ports (scanner) can run several tasks")
 
     ecs = client("ecs")
-    ecs.update_service(cluster=CLUSTER, service=name, desiredCount=count)
-    wait_ready(ecs, [name])
+
+    with scaling_lock():
+        if name == "scanner":
+            hold_manual_count(count)
+
+        ecs.update_service(cluster=CLUSTER, service=name, desiredCount=count)
+
+    wait_ready(ecs, [name], expected={name: count})
+
     print(f"{name}: desiredCount={count}", flush=True)
 
 

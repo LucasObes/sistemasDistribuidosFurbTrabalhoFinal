@@ -5,6 +5,7 @@ import os
 import time
 
 from provision import CLUSTER, client
+from scaling import manual_floor, scaling_lock
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 minimum = int(os.environ.get("SCANNER_MIN_TASKS", "2"))
@@ -25,19 +26,22 @@ while True:
             "ApproximateNumberOfMessages", "ApproximateNumberOfMessagesNotVisible"])["Attributes"]
         pending = int(attributes.get("ApproximateNumberOfMessages", 0))
         active = int(attributes.get("ApproximateNumberOfMessagesNotVisible", 0))
-        service = ecs.describe_services(cluster=CLUSTER, services=["scanner"])["services"][0]
-        desired = service["desiredCount"]
-        required = min(maximum, max(minimum, math.ceil((pending + active) / target)))
 
-        if pending or active:
-            idle_since = time.monotonic()
+        with scaling_lock():
+            service = ecs.describe_services(cluster=CLUSTER, services=["scanner"])["services"][0]
+            desired = service["desiredCount"]
+            floor = max(minimum, manual_floor())
+            required = max(floor, min(maximum, math.ceil((pending + active) / target)))
 
-        if required > desired or (not pending and not active and desired > minimum
-                                  and time.monotonic() - idle_since >= cooldown):
-            count = required if required > desired else minimum
-            ecs.update_service(cluster=CLUSTER, service="scanner", desiredCount=count)
-            logging.info("scanner desiredCount=%s pending=%s inFlight=%s", count, pending, active)
-            idle_since = time.monotonic()
+            if pending or active:
+                idle_since = time.monotonic()
+
+            if required > desired or (not pending and not active and desired > floor
+                                      and time.monotonic() - idle_since >= cooldown):
+                count = required if required > desired else floor
+                ecs.update_service(cluster=CLUSTER, service="scanner", desiredCount=count)
+                logging.info("scanner desiredCount=%s pending=%s inFlight=%s", count, pending, active)
+                idle_since = time.monotonic()
     except Exception:
         logging.exception("Scanner scaling failed; retrying")
 

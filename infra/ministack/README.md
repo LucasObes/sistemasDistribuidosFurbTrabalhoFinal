@@ -1,5 +1,20 @@
 # AWS local com MiniStack (modo padrão e da defesa)
 
+## Coordenação da escala manual
+
+`provision.py scale scanner N` estabelece um piso de N tarefas por dez minutos. O controlador
+automático pode aumentar a quantidade pela fila, mas não reduzi-la abaixo desse piso durante a reserva.
+Um novo pedido substitui o piso anterior; por isso a restauração do F8 para duas tarefas libera a redução
+normal. O prazo evita manter a reserva indefinidamente se o roteiro for interrompido.
+
+O comando manual e o controlador usam a mesma trava de arquivo no contêiner `autoscaler`, onde os
+roteiros executam o provisionador. A espera da escala verifica também a quantidade originalmente
+solicitada, e o F8 aguarda três scanners saudáveis antes dos uploads. Essa coordenação é específica do
+emulador local, não representa Application Auto Scaling da AWS.
+
+Regressões automatizadas: `infra/ministack/test_scaling.py`, executado em Linux/Docker, cobrem a
+expiração/substituição do piso, a exclusão mútua e a espera que não aceita duas tarefas quando pediu três.
+
 Este é o ambiente padrão do `docker-compose.yml` e não requer conta AWS. O modo alternativo com
 PostgreSQL/RabbitMQ em contêiner fica em `docker-compose.local.yml`. Requer Docker Desktop
 com contêineres Linux; os roteiros de falha e o teste de carga usam Python 3 com `boto3`
