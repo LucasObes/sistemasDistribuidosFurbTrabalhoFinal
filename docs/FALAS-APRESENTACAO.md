@@ -1,7 +1,7 @@
 # Falas da apresentação do StreamHub
 
 Base revisada em 24/11/2026. Texto de ensaio dos 39 slides, agrupado por integrante.
-Ordem em palco: Lucas (1–10), Jhonathan (11–18), Vitor (19–27), Rafael (28–35), Lucas (36–39).
+Ordem em palco: Lucas (1–10), Jonathan (11–18), Vitor (19–27), Rafael (28–35), Lucas (36–39).
 As notas “Apoio” e “Transição” orientam a apresentação e não precisam ser lidas literalmente.
 Não afirmar que um cenário foi executado sem conferir sua evidência. Demonstre ao vivo a falha
 escolhida pelo professor; ensaie os oito antes. O texto não representa novas medições de desempenho.
@@ -10,13 +10,13 @@ escolhida pelo professor; ensaie os oito antes. O texto não representa novas me
 
 ## Slide 1 — Capa
 
-Bom dia. Nós somos Lucas, Jhonathan, Vitor e Rafael, e vamos apresentar o StreamHub, nosso trabalho de Sistemas Distribuídos.
+Bom dia. Nós somos Lucas, Jonathan, Vitor e Rafael, e vamos apresentar o StreamHub, nosso trabalho de Sistemas Distribuídos.
 
 A proposta é uma plataforma de vídeos com quarentena. Quando alguém envia um vídeo, ele ainda não fica público. Primeiro, o sistema verifica a cota do usuário, executa a análise e aguarda a aprovação de um revisor. Depois da publicação, os seguidores do autor são notificados.
 
 ## Slide 2 — Agenda
 
-Vou começar mostrando a aplicação pelo ponto de vista do usuário e explicando a arquitetura. Depois, o Jhonathan apresenta a saga, a cota e as compensações. O Vitor explica como a mensageria mantém os eventos consistentes. Por fim, o Rafael apresenta a infraestrutura, a recuperação de falhas e o escalonamento. No encerramento, retomamos os requisitos e os limites da implementação.
+Vou começar mostrando a aplicação pelo ponto de vista do usuário e explicando a arquitetura. Depois, o Jonathan apresenta a saga, a cota e as compensações. O Vitor explica como a mensageria mantém os eventos consistentes. Por fim, o Rafael apresenta a infraestrutura, a recuperação de falhas e o escalonamento. No encerramento, retomamos os requisitos e os limites da implementação.
 
 ## Slide 3 — Do envio à publicação
 
@@ -70,7 +70,7 @@ Entrando como avaliador, podemos aprovar o vídeo. Depois da aprovação, ele é
 
 > Apoio: B segue A; A envia vídeo real; aguardar IN_REVIEW; admin aprova; B abre a notificação e reproduz. Aplicação: http://localhost:18080. Não usar o arquivo sintético dos testes para demonstrar reprodução.
 
-> Transição: “Agora que vimos o resultado na aplicação, o Jhonathan vai explicar as decisões e os eventos por trás de cada mudança de estado.”
+> Transição: “Agora que vimos o resultado na aplicação, o Jonathan vai explicar as decisões e os eventos por trás de cada mudança de estado.”
 
 ## Slide 36 — Requisitos e evidências
 
@@ -96,7 +96,7 @@ O principal aprendizado foi construir um fluxo que continua fazendo sentido quan
 
 Os testes permitem observar essas decisões nos estados dos vídeos, nas filas, nos logs e nos bancos. Obrigado. Estamos disponíveis para perguntas e para executar o cenário de falha escolhido.
 
-# Jhonathan
+# Jonathan
 
 ## Slide 11 — Consistência entre serviços
 

@@ -17,7 +17,7 @@ Os comandos e caminhos de código podem ficar nas notas do apresentador.
 
 | Slide | Título | Tópicos para o slide | Apoio visual |
 |---|---|---|---|
-| 1 | StreamHub | Plataforma de vídeos com quarentena; Sistemas Distribuídos/FURB; Lucas, Jhonathan, Vitor e Rafael | Tela inicial ou identidade do projeto |
+| 1 | StreamHub | Plataforma de vídeos com quarentena; Sistemas Distribuídos/FURB; Lucas, Jonathan, Vitor e Rafael | Tela inicial ou identidade do projeto |
 | 2 | O percurso da apresentação | Experiência do usuário e arquitetura; consistência e mensageria; infraestrutura, falhas e escala | Quatro blocos com os nomes dos responsáveis |
 
 ## Bloco 01 — Lucas: arquitetura e experiência do usuário
@@ -35,7 +35,7 @@ Os comandos e caminhos de código podem ficar nas notas do apresentador.
 
 **Passagem:** “Agora vamos acompanhar as decisões por trás dessas mudanças de estado.”
 
-## Bloco 02 — Jhonathan: saga, cota e compensação
+## Bloco 02 — Jonathan: saga, cota e compensação
 
 | Slide | Título | Tópicos para o slide | Apoio visual |
 |---|---|---|---|

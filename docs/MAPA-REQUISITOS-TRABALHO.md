@@ -13,7 +13,7 @@ cenários tenham sido reexecutados. Os resultados e limites da revisão estão e
 | Exigência | Aplicação no StreamHub | Onde demonstrar / situação |
 |---|---|---|
 | Tema próprio e registrado antes do código; sem tema repetido ou o exemplo IngressoJá | Plataforma de vídeos com quarentena, cota, análise e revisão humana | Slides 1 e 4. Confirmar com a equipe a aprovação e a data de registro; o repositório não comprova a entrega ao professor |
-| Registro de meia página: nome, integrantes, linguagens, provedor e fluxo | Nome StreamHub; Lucas, Jhonathan, Vitor e Rafael; PHP/Go/C#; MiniStack | [apresentacao.md](apresentacao.md) e [documentação técnica](DOCUMENTACAO-TECNICA.md) fornecem os dados; confirmar o documento efetivamente entregue |
+| Registro de meia página: nome, integrantes, linguagens, provedor e fluxo | Nome StreamHub; Lucas, Jonathan, Vitor e Rafael; PHP/Go/C#; MiniStack | [apresentacao.md](apresentacao.md) e [documentação técnica](DOCUMENTACAO-TECNICA.md) fornecem os dados; confirmar o documento efetivamente entregue |
 | Transação distribuída com compensação em pelo menos dois serviços | video coordena; quota reserva uma vaga; rejeição devolve cota e remove staging, com aviso ao dono | [saga.go](../services/video/saga.go), `reject`; [PostgresQuotaStore.cs](../services/quota/PostgresQuotaStore.cs), `ReleaseAsync`. Slides 12–16; F1 |
 | Dependência lenta ou instável simulada | Análise do scanner com latência, jitter e falha configuráveis | [engines.go](../services/scanner/engine/engines.go), `Unstable`. Slides 29–31; R5/F1/F7 |
 | Evento publicado uma vez com dois ou mais interessados | VideoPublished e VideoRejected são enviados para quota e notification por SNS | [contracts/README.md](../contracts/README.md), `ROUTES` em [provision.py](../infra/ministack/provision.py). Slides 14 e 21 |
@@ -143,13 +143,13 @@ as outras categorias gerenciadas; a defesa usa o modo MiniStack.
 
 | Cenário | Onde aplicar/provocar | Resultado que deve ser comprovado | Slides e responsável |
 |---|---|---|---|
-| F1 — Compensação | [f1_compensation.py](../scripts/demo/f1_compensation.py): scanner com falha 100% | SCAN_ERROR, sem IN_REVIEW, staging removido, cota devolvida e dono notificado | 16 — Jhonathan |
+| F1 — Compensação | [f1_compensation.py](../scripts/demo/f1_compensation.py): scanner com falha 100% | SCAN_ERROR, sem IN_REVIEW, staging removido, cota devolvida e dono notificado | 16 — Jonathan |
 | F2 — Consumidor morre | [f2_kill_consumer.py](../scripts/demo/f2_kill_consumer.py): docker kill na réplica que iniciou | Reentrega, outra réplica conclui, uma única transição persistente | 34 — Rafael |
 | F3 — Duplicata | [f3_duplicates.py](../scripts/demo/f3_duplicates.py): mesmo messageId cinco vezes | Uma linha no inbox, uma notificação e duplicatas ignoradas | 26 — Vitor |
 | F4 — Venenosa | [f4_poison.py](../scripts/demo/f4_poison.py): payload inválido e corpo não JSON | Tentativas limitadas, chegada à DLQ e mensagem válida posterior processada | 27 — Vitor |
-| F5 — Corrida | [f5_concurrency.py](../scripts/demo/f5_concurrency.py): cem requisições para dez vagas | Dez reservas, noventa recusas/compensações; nenhuma cota excedida | 17 — Jhonathan |
+| F5 — Corrida | [f5_concurrency.py](../scripts/demo/f5_concurrency.py): cem requisições para dez vagas | Dez reservas, noventa recusas/compensações; nenhuma cota excedida | 17 — Jonathan |
 | F6 — Broker fora | [f6_broker_down.py](../scripts/demo/f6_broker_down.py): indisponibilidade de rede por 30 s | Eventos preservados, outbox drenado e aplicativos sem reinício | 35 — Rafael |
-| F7 — Resposta tardia | [f7_late_response.py](../scripts/demo/f7_late_response.py): timeout curto e scanner pausado | SCAN_TIMEOUT, compensação e descarte do resultado após rejeição | 18 — Jhonathan |
+| F7 — Resposta tardia | [f7_late_response.py](../scripts/demo/f7_late_response.py): timeout curto e scanner pausado | SCAN_TIMEOUT, compensação e descarte do resultado após rejeição | 18 — Jonathan |
 | F8 — Escala horizontal | [f8_scale.py](../scripts/demo/f8_scale.py): três réplicas e nove uploads | Trabalho dividido entre as três e nenhum IN_REVIEW duplicado | 33 — Rafael |
 
 No F7, o handler não revalida o deadline: há uma janela antes de o sweeper rejeitar o vídeo.

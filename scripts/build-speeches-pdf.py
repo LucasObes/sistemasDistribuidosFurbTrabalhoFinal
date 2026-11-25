@@ -38,7 +38,7 @@ current = None
 for chunk in SOURCE.read_text(encoding="utf-8").split("\n\n"):
     chunk = " ".join(chunk.splitlines()).strip()
 
-    if chunk in ("# Lucas", "# Jhonathan", "# Vitor", "# Rafael"):
+    if chunk in ("# Lucas", "# Jonathan", "# Vitor", "# Rafael"):
         speaker = chunk[2:]
     elif match := re.match(r"## Slide (\d+) [—–-] (.+)", chunk):
         current = {"number": int(match[1]), "title": match[2], "speaker": speaker, "paragraphs": []}
@@ -51,7 +51,7 @@ assert sorted(slide["number"] for slide in slides) == list(range(1, 40))
 groups = [
     ("Lucas", "Abertura, arquitetura e interface", [s for s in slides if s["number"] <= 10]),
     ("Lucas", "Retorno para o encerramento", [s for s in slides if s["number"] >= 36]),
-    ("Jhonathan", "Saga, cota e compensação", [s for s in slides if s["speaker"] == "Jhonathan"]),
+    ("Jonathan", "Saga, cota e compensação", [s for s in slides if s["speaker"] == "Jonathan"]),
     ("Vitor", "Contratos e mensageria confiável", [s for s in slides if s["speaker"] == "Vitor"]),
     ("Rafael", "Scanner, nuvem, recuperação e escala", [s for s in slides if s["speaker"] == "Rafael"]),
 ]
@@ -64,7 +64,7 @@ for name, detail, members in groups:
     story.append(paragraph(f"{name}: slides {min(numbers)} a {max(numbers)}. {detail}."))
 
 story += [Spacer(1, 9 * mm), paragraph("Ordem em palco", SECTION),
-    paragraph("Lucas (1-10) > Jhonathan (11-18) > Vitor (19-27) > Rafael (28-35) > Lucas (36-39)."),
+    paragraph("Lucas (1-10) > Jonathan (11-18) > Vitor (19-27) > Rafael (28-35) > Lucas (36-39)."),
     paragraph("As páginas do Lucas estão reunidas para facilitar o ensaio. O encerramento só acontece depois do bloco do Rafael."),
     paragraph("Como usar", SECTION),
     paragraph("O texto principal é a fala sugerida. As caixas de apoio indicam comandos, cuidados e passagens entre integrantes; não precisam ser lidas ao público."),
