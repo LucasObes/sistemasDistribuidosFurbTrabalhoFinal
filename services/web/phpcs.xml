@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<ruleset name="StreamHub">
+    <description>PSR-12 para todo o PHP mantido pelo projeto.</description>
+    <rule ref="PSR12"/>
+    <rule ref="Squiz.WhiteSpace.ControlStructureSpacing.NoLineAfterClose"/>
+    <file>src</file>
+    <file>tests</file>
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+</ruleset>

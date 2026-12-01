@@ -1,0 +1,58 @@
+{
+  "users": [
+    {
+      "name": "streamhub",
+      "password_hash": "ZJUoCOoqrIr50ODSUkYKntmFwo766KMOh3lPCgJiBcV7dQNN",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": ["administrator"]
+    }
+  ],
+  "vhosts": [{ "name": "/" }],
+  "permissions": [
+    { "user": "streamhub", "vhost": "/", "configure": ".*", "write": ".*", "read": ".*" }
+  ],
+  "exchanges": [
+    { "name": "events", "vhost": "/", "type": "topic", "durable": true, "auto_delete": false, "internal": false, "arguments": {} },
+    { "name": "dlx", "vhost": "/", "type": "direct", "durable": true, "auto_delete": false, "internal": false, "arguments": {} }
+  ],
+  "queues": [
+    { "name": "video.events", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum", "x-delivery-limit": 3, "x-dead-letter-exchange": "dlx", "x-dead-letter-routing-key": "video.events" } },
+    { "name": "quota.events", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum", "x-delivery-limit": 3, "x-dead-letter-exchange": "dlx", "x-dead-letter-routing-key": "quota.events" } },
+    { "name": "scanner.scan-requested", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum", "x-delivery-limit": 3, "x-dead-letter-exchange": "dlx", "x-dead-letter-routing-key": "scanner.scan-requested" } },
+    { "name": "notification.events", "vhost": "/", "durable": true, "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum", "x-delivery-limit": 3, "x-dead-letter-exchange": "dlx", "x-dead-letter-routing-key": "notification.events" } },
+      { "name": "importer.import-requested", "vhost": "/", "durable": true, "auto_delete": false,
+        "arguments": { "x-queue-type": "quorum", "x-delivery-limit": 3, "x-dead-letter-exchange": "dlx", "x-dead-letter-routing-key": "importer.import-requested" } },
+
+    { "name": "video.events.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "quota.events.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "scanner.scan-requested.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+    { "name": "notification.events.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} },
+      { "name": "importer.import-requested.dlq", "vhost": "/", "durable": true, "auto_delete": false, "arguments": {} }
+  ],
+  "bindings": [
+    { "source": "events", "vhost": "/", "destination": "video.events", "destination_type": "queue", "routing_key": "QuotaReserved", "arguments": {} },
+    { "source": "events", "vhost": "/", "destination": "video.events", "destination_type": "queue", "routing_key": "QuotaRejected", "arguments": {} },
+    { "source": "events", "vhost": "/", "destination": "video.events", "destination_type": "queue", "routing_key": "VideoScanned", "arguments": {} },
+
+    { "source": "events", "vhost": "/", "destination": "quota.events", "destination_type": "queue", "routing_key": "QuotaRequested", "arguments": {} },
+    { "source": "events", "vhost": "/", "destination": "quota.events", "destination_type": "queue", "routing_key": "VideoPublished", "arguments": {} },
+    { "source": "events", "vhost": "/", "destination": "quota.events", "destination_type": "queue", "routing_key": "VideoRejected", "arguments": {} },
+
+    { "source": "events", "vhost": "/", "destination": "scanner.scan-requested", "destination_type": "queue", "routing_key": "ScanRequested", "arguments": {} },
+
+    { "source": "events", "vhost": "/", "destination": "notification.events", "destination_type": "queue", "routing_key": "VideoPublished", "arguments": {} },
+    { "source": "events", "vhost": "/", "destination": "notification.events", "destination_type": "queue", "routing_key": "VideoRejected", "arguments": {} },
+
+      { "source": "events", "vhost": "/", "destination": "importer.import-requested", "destination_type": "queue", "routing_key": "ImportRequested", "arguments": {} },
+
+    { "source": "dlx", "vhost": "/", "destination": "video.events.dlq", "destination_type": "queue", "routing_key": "video.events", "arguments": {} },
+    { "source": "dlx", "vhost": "/", "destination": "quota.events.dlq", "destination_type": "queue", "routing_key": "quota.events", "arguments": {} },
+    { "source": "dlx", "vhost": "/", "destination": "scanner.scan-requested.dlq", "destination_type": "queue", "routing_key": "scanner.scan-requested", "arguments": {} },
+    { "source": "dlx", "vhost": "/", "destination": "notification.events.dlq", "destination_type": "queue", "routing_key": "notification.events", "arguments": {} },
+      { "source": "dlx", "vhost": "/", "destination": "importer.import-requested.dlq", "destination_type": "queue", "routing_key": "importer.import-requested", "arguments": {} }
+  ]
+}

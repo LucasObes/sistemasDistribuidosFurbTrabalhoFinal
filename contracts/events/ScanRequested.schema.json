@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/ScanRequested.schema.json",
+  "title": "ScanRequested",
+  "description": "video -> scanner. Arquivo em quarentena a ser analisado.",
+  "type": "object",
+  "required": [
+    "videoId",
+    "bucket",
+    "key"
+  ],
+  "properties": {
+    "videoId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "bucket": {
+      "type": "string"
+    },
+    "key": {
+      "type": "string"
+    }
+  }
+}

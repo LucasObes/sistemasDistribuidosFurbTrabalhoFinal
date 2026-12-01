@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>StreamHub · Monitor da aplicação</title>
+    <link rel="stylesheet" href="/dashboard.css">
+    <script src="/dashboard.js" defer></script>
+</head>
+<body>
+    <header>
+        <div><p class="eyebrow">STREAMHUB / OBSERVABILIDADE</p><h1>O sistema, em movimento.</h1><p id="mode">Conectando aos coletores…</p></div>
+        <div class="connection"><span id="connection">Iniciando</span><small id="updated">Aguardando primeira leitura</small><button id="pause" type="button">Pausar exibição</button></div>
+    </header>
+    <main>
+        <aside id="notice" role="status">A coleta é passiva. Execute os roteiros F1–F8 em outro terminal e acompanhe os efeitos aqui.</aside>
+        <section id="metrics" class="metrics" aria-label="Resumo do ambiente"></section>
+        <section class="panel"><div class="heading"><h2>Serviços e tarefas</h2><span>HTTP, estado Docker e configuração de falha</span></div><div id="services" class="services"></div></section>
+        <div class="columns">
+            <section class="panel"><div class="heading"><h2>Mensageria</h2><span>Contagens SQS aproximadas</span></div><div id="queues"></div><h3>Histórico da fila</h3><div id="chart"></div><p class="legend">Azul: prontas · amarelo: em processamento · vermelho: DLQ · lacunas: sem leitura</p></section>
+            <section class="panel"><div class="heading"><h2>Consistência e armazenamento</h2><span>Inbox / outbox / S3</span></div><div id="messaging"></div><div id="storage"></div><div id="effects"></div></section>
+        </div>
+        <section class="panel"><div class="heading"><h2>Linha do tempo ao vivo</h2><span>Mais recentes primeiro · até 250 eventos</span></div><div class="filters"><input id="filter" type="search" placeholder="Filtrar por vídeo, serviço, usuário ou mensagem" aria-label="Filtrar eventos e vídeos"><label><input id="problems" type="checkbox"> Só alertas na linha do tempo</label></div><div id="events" class="event-list" aria-live="off"></div></section>
+        <section class="panel"><div class="heading"><h2>Vídeos recentes</h2><span>Últimos 30 registros por atualização</span></div><div id="videos" class="scroll"></div></section>
+        <section class="panel"><div class="heading"><h2>Consumo por contêiner</h2><span>Docker stats · leitura amostral</span></div><div id="cpu" class="scroll"></div></section>
+        <details class="panel"><summary>Como interpretar os cenários F1–F8</summary><div id="scenarios"></div></details>
+    </main>
+    <footer>Monitor local de demonstração · sem ações de controle · leituras independentes · dados antigos permanecem identificados quando uma fonte falha</footer>
+</body>
+</html>

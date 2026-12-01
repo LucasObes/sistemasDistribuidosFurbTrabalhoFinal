@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events/QuotaReserved.schema.json",
+  "title": "QuotaReserved",
+  "description": "quota -> video. Reserva feita.",
+  "type": "object",
+  "required": [
+    "videoId",
+    "userId"
+  ],
+  "properties": {
+    "videoId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "userId": {
+      "minimum": 1,
+      "type": "integer"
+    }
+  }
+}

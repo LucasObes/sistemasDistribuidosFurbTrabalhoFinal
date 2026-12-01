@@ -55,3 +55,21 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Go binaries
+*.exe
+services/video/video
+services/scanner/scanner
+services/importer/importer
+
+# Yii2 / Composer
+services/web/vendor/
+services/web/runtime/
+services/web/src/public/assets/
+services/web/.phpunit.cache/
+
+# Ferramentas de revisão e renderização de documentos
+__pycache__/
+/tmp/
+/output/validation/
+
