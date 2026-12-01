@@ -4,8 +4,8 @@ Trabalho final de Sistemas Distribuídos (FURB). Um usuário envia um vídeo. O 
 **quarentena (staging)** até passar pela **análise de vírus** e pela **revisão humana**. Só então é
 publicado em `/stream?id=<id>` e os **seguidores** do autor são notificados.
 
-Para a apresentação, veja a [documentação técnica](docs/DOCUMENTACAO-TECNICA.md), o
-[mapa de componentes](docs/COMPONENTES.md) e um documento por cenário de falha em [`docs/testes`](docs/testes).
+Para entender e operar a aplicação, veja a [documentação técnica](docs/DOCUMENTACAO-TECNICA.md), o
+[mapa de componentes](docs/COMPONENTES.md) e os roteiros de validação em [`docs/testes`](docs/testes).
 
 ## Como rodar (modo da defesa: AWS local com MiniStack)
 
@@ -297,13 +297,7 @@ latências p50/p95 e os picos de fila e de réplicas.
   espera essa redução antes do resumo (`--skip-scale-in` pula); rodar de novo antes disso já começa com mais réplicas. Acompanhe com
   `python scripts/demo/monitor.py --cpu` e `docker compose logs -f autoscaler`.
 
-## Checklist técnico em PDF
-
-O inventário de URLs/URIs e portas, a implementação atual e as pendências dos requisitos do trabalho
-estão em [output/pdf/Checklist_StreamHub_URLs_e_Requisitos.pdf](output/pdf/Checklist_StreamHub_URLs_e_Requisitos.pdf).
-O documento é um retrato da revisão de 22/11/2026 e distingue implementação, testes executados e
-cenários ainda pendentes. O conteúdo e a geração ficam em `scripts/build-project-checklist.py`
-(requer ReportLab e fontes Arial do Windows); atualize as evidências antes de gerar uma nova versão.
+## Verificação de estilo
 
 O espaçamento do código próprio pode ser conferido com `python scripts/check-spacing.py`.
 Use `python scripts/check-spacing.py --fix` para aplicar a convenção de linhas em branco, seguido

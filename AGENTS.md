@@ -189,5 +189,3 @@ Para os fluxos distribuídos, valide de ponta a ponta com a stack rodando, usand
   - `Invoke-RestMethod` devolve array JSON como um único objeto: use `@((...))`.
   - Para JSON no corpo da requisição, prefira `Invoke-RestMethod ... -Body (ConvertTo-Json)` a `curl.exe -d`.
   - Em `go mod edit`, coloque as flags entre aspas.
-- **`PROJETO.md`:** é um rascunho antigo da ideia e pode divergir (ex.: linguagens). A fonte da verdade é o código
-  e o README.

@@ -89,7 +89,7 @@ O sistema pode estar saudável com DLQs não vazias após o F4. A DLQ é a evid�
 
 A linha do tempo guarda até 250 eventos em memória e não persiste ao reiniciar. O histórico da saga busca os últimos 60 registros por coleta; um pico maior pode ocultar transições intermediárias. Os logs são filtrados, limitados às últimas 40 linhas por contêiner em uma janela de 20 segundos; logs mais antigos e grandes picos podem ficar de fora. Contêineres encerrados ficam elegíveis por dois minutos; a busca considera até 150 contêineres recentes. O estado inicial não gera retroativamente eventos para todo o histórico antigo.
 
-O painel mostra evidências observadas, sem declarar automaticamente que “F1 passou” ou atribuir causalidade a um cenário. Para comprovar idempotência de um messageId específico ou ausência de duplicação, use também as consultas e as asserções descritas em [VALIDACAO-CENARIOS-FALHA.md](VALIDACAO-CENARIOS-FALHA.md).
+O painel mostra evidências observadas, sem declarar automaticamente que “F1 passou” ou atribuir causalidade a um cenário. Para comprovar idempotência de um messageId específico ou ausência de duplicação, use também as consultas e as asserções descritas nos [roteiros de testes](testes/).
 
 ## Linux e execução direta
 
